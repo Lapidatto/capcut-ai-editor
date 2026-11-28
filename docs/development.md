@@ -11,14 +11,15 @@ uv run video-editor --help
 
 ## Configuration
 
-Defaults live in `config/default.toml`. An optional user-selected TOML file is not yet exposed in the CLI. Environment overrides take precedence over the default file:
+Defaults live in `config/default.toml`; optional machine-specific settings belong in ignored `config/local.toml`; a user-selected TOML file can be supplied with `doctor --config`:
 
-1. Explicit CLI arguments (where supported).
-2. `VIDEO_EDITOR_WORKSPACE`, `CAPCUT_PROJECTS_DIR`, `FFMPEG_PATH`, `FFPROBE_PATH`.
-3. Configuration file.
-4. Built-in defaults.
+1. Explicit CLI arguments.
+2. Environment variables.
+3. Custom TOML, when supplied.
+4. Machine-local TOML, when present.
+5. Packaged defaults.
 
-Paths are interpreted by the process; no global Windows environment variables are modified.
+Supported environment variables include `VIDEO_EDITOR_WORKSPACE`, `CAPCUT_PROJECTS_DIR`, `CAPCUT_VERSION`, `FFMPEG_PATH`, and `FFPROBE_PATH`. Config layers are merged field by field. Relative paths resolve from the current working directory; absolute paths are recommended for machine-specific values. No global Windows environment variables are modified. Unsafe project writes and non-local processing cannot be enabled through configuration.
 
 ## Quality Commands
 

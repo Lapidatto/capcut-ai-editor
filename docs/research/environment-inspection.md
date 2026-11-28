@@ -4,18 +4,22 @@ Inspection date: 2026-11-29 (Australia/Sydney)
 
 ## Results
 
-- Workspace was empty; no `.git` directory or prior project files were present.
-- `PROJECT_SPECIFICATION.md` and pre-existing `AGENTS.md` were not found. The supplied TASK-001 text was used as the working brief; the missing project specification is recorded as a source limitation.
-- OS: Windows 11, version `10.0.26200`, x64.
-- System Python: 3.10.2; a managed Python 3.12.16 was installed for this project using uv.
-- `uv`: 0.13.10 installed for the user and runnable as `python -m uv`; its executable directory is not on PATH.
-- Git: 2.45.2.windows.1; current directory is not a Git repository.
-- FFmpeg and FFprobe: not available on PATH.
-- CapCut executable found at `%LOCALAPPDATA%\CapCut\Apps\CapCut.exe`; executable file metadata reports `1.0.0.000000`, which is not treated as the editor runtime version.
-- CapCut processes were running during inspection. They were not stopped.
-- Default project directory `%LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft` exists and contains zero immediate project directories at inspection time. No project contents were opened.
-- Before environment setup, Python modules `pydantic`, `typer`, `rich`, `psutil`, and `pytest` were importable. Ruff and Mypy were not. Project dependencies and development tools were subsequently resolved into `.venv`.
+- Repository was a clean clone on `task1-project-start` at baseline; no user modifications were present. No destructive Git commands or commits were used.
+- The user supplied the TASK-001 and TASK-001.1 texts, now preserved under `docs/tasks/`. The original `PROJECT_SPECIFICATION.md` and original bootstrap specification were not supplied; they were not recreated.
+- OS: Windows 11, build `10.0.26200`, x64.
+- System Python: 3.10.2. Project environment: managed Python 3.12.16 in `.venv`.
+- `uv` 0.13.10 was available as `python -m uv` during environment setup and the initial locked sync. The final shell did not resolve `uv` by command name, so the requested final `uv sync --locked` invocation could not be repeated in that shell.
+- CapCut executable found under `%LOCALAPPDATA%\CapCut\Apps\CapCut.exe`. The user reports Desktop version `9.9.0`; it is stored in ignored local config and was not independently read from application metadata. Version compatibility is therefore `NOT_VERIFIED`.
+- The final doctor snapshot initially detected no CapCut process. During the later POC, CapCut was opened and the validated `AI_EDITOR_TEST_001-copy` is open for user review; no process was terminated.
+- The configured CapCut project directory exists and is readable. OS-reported write access is present, but diagnostics did not write there or open project files.
+- The user supplied `AI_EDITOR_TEST_001`, a single 30 fps video with embedded audio, duration about 98.77 seconds. Its project JSON and a CapCut-native duplicate were inspected locally after CapCut was closed.
+- FFmpeg and FFprobe 9.1 Gyan Essentials binaries are installed under ignored `workspace/tools`; both execute successfully. A synthetic 2-second H.264/AAC clip was generated and probed successfully under ignored `workspace/experiments`.
+- The workspace and UTF-8 log file are available. Free disk space at final diagnosis was about 126 GB.
+
+## CapCut POC update
+
+CapCut's Duplicate command created an isolated `AI_EDITOR_TEST_001-copy`. Pre-cut hashes of all 37 files were recorded. A guarded one-off script removed source interval 5–8 seconds only from the duplicate while CapCut was closed. The app opened the resulting 2-segment timeline, played across the join, saved it, and reopened it with duration `00:01:35:23`. Original project and media hashes matched the pre-cut baseline. The duplicate is left edited for review; its pristine pre-cut backup is preserved under ignored workspace storage. The POC covers only this simple 1x clip on the installed app path `9.9.0.4252`; product adapter compatibility remains unverified.
 
 ## Constraints and Adaptation
 
-No files were present to preserve. The project structure and implementation were created within the workspace. Managed Python 3.12.16 and uv 0.13.10 were installed for this task, and the locked environment was created in `.venv`. No machine-wide settings, registry, application files, or media were modified.
+No production project or personal media was opened or changed. Local configuration, tools, synthetic media, and logs remain ignored. The CapCut spike is deferred until the user creates and closes the disposable fixture.
