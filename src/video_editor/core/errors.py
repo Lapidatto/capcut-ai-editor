@@ -15,3 +15,27 @@ class DependencyNotFoundError(VideoEditorError):
 
 class ProjectNotFoundError(VideoEditorError):
     """Raised when a requested project path does not exist."""
+
+
+class AmbiguousProjectError(VideoEditorError):
+    """Raised when a project selector matches multiple projects."""
+
+
+class ProjectAccessError(VideoEditorError):
+    """Raised when a project directory or file cannot be read safely."""
+
+
+class InvalidProjectReferenceError(VideoEditorError):
+    """Raised when a selected project path is outside the authorized root."""
+
+
+class UnsupportedSchemaError(VideoEditorError):
+    """Raised when project files do not match a supported CapCut structure."""
+
+
+class ProjectIntegrityError(VideoEditorError):
+    """Raised when project structures contain contradictory references."""
+
+
+class ConcurrentProjectChangeError(VideoEditorError):
+    """Raised when relevant project files change during inspection."""

@@ -9,11 +9,11 @@ from video_editor.core.config import SettingsOverrides, load_settings
 from video_editor.core.errors import ConfigurationError
 
 
-def test_load_default_and_machine_local_configuration() -> None:
+def test_load_defaults_without_machine_local_configuration() -> None:
     settings = load_settings()
     assert settings.application.local_only is True
     assert settings.tools.ffmpeg.executable
-    assert settings.integrations.capcut.version == "9.9.0"
+    assert settings.integrations.capcut.version is None
     assert settings.integrations.capcut.allow_unknown_schema is False
 
 
@@ -36,6 +36,18 @@ def test_custom_partial_file_merges_with_defaults(
     assert settings.workspace.directory == (tmp_path / "work area").resolve()
     assert settings.tools.ffmpeg.executable
     assert settings.application.local_only is True
+
+
+def test_machine_local_configuration_is_an_explicit_lower_precedence_layer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local = tmp_path / "local.toml"
+    custom = tmp_path / "custom.toml"
+    local.write_text('[application]\nname = "Machine local"\n', encoding="utf-8")
+    custom.write_text('[application]\nname = "Custom"\n', encoding="utf-8")
+    monkeypatch.setattr(config_module, "machine_local_config_path", lambda: local)
+
+    assert load_settings(custom).application.name == "Custom"
 
 
 def test_precedence_cli_over_environment_over_custom_file(

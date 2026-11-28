@@ -1,0 +1,102 @@
+"""Read-only CapCut integration and operation capability classification."""
+
+from __future__ import annotations
+
+from video_editor.core.models.capabilities import CapabilityReport, CapabilityResult
+from video_editor.core.models.project import ProjectCompatibility, ProjectReference
+from video_editor.integrations.capcut.normalizer import NormalizationResult
+
+
+def capability_report(
+    project: ProjectReference | None = None,
+    *,
+    schema_supported: bool | None = None,
+) -> CapabilityReport:
+    """Report only implemented operations and explicit non-implemented work."""
+    root_available = project is not None and project.discovery_status == "AVAILABLE"
+    schema_available = schema_supported is not False and (project is None or root_available)
+    return CapabilityReport(
+        editor="CapCut Desktop",
+        project_id=project.project_id if project else None,
+        capabilities=[
+            CapabilityResult(
+                capability_name="discover_projects",
+                status="AVAILABLE",
+                reason="Bounded discovery reads only immediate draft directories and metadata.",
+                constraints=["Uses the configured project root or Windows default candidate."],
+            ),
+            CapabilityResult(
+                capability_name="inspect_project",
+                status="AVAILABLE" if project is None or root_available else "BLOCKED",
+                reason=(
+                    "Read-only metadata inspection is implemented."
+                    if project is None or root_available
+                    else "A unique, accessible project reference is required."
+                ),
+                constraints=["No project file is modified."],
+            ),
+            CapabilityResult(
+                capability_name="read_timeline",
+                status="AVAILABLE" if schema_available else "NOT_VERIFIED",
+                reason=(
+                    "The observed mirrored CapCut timeline structure was recognized."
+                    if schema_available
+                    else (
+                        "Timeline normalization requires the recognized schema "
+                        "and consistent mirrors."
+                    )
+                ),
+                constraints=["Supports only the locally observed draft structure."],
+            ),
+            CapabilityResult(
+                capability_name="project_fingerprint",
+                status="AVAILABLE" if project is None or root_available else "BLOCKED",
+                reason="SHA-256 covers relevant project JSON; source media is excluded.",
+            ),
+            CapabilityResult(
+                capability_name="recognize_schema",
+                status="AVAILABLE",
+                reason=(
+                    "A versioned structural handler for the locally observed "
+                    "CapCut draft is implemented."
+                ),
+                constraints=["Recognition does not imply that every CapCut project is supported."],
+            ),
+            CapabilityResult(
+                capability_name="detect_silence",
+                status="NOT_IMPLEMENTED",
+                reason="Audio analysis belongs to a later task.",
+            ),
+            CapabilityResult(
+                capability_name="remove_intervals",
+                status="NOT_IMPLEMENTED",
+                reason="Timeline mutation is outside TASK-002.",
+            ),
+            CapabilityResult(
+                capability_name="write_project",
+                status="NOT_IMPLEMENTED",
+                reason="All production project operations in TASK-002 are read-only.",
+            ),
+            CapabilityResult(
+                capability_name="live_editing",
+                status="NOT_VERIFIED",
+                reason="No safe live CapCut mechanism has been validated.",
+            ),
+        ],
+    )
+
+
+def project_compatibility(result: NormalizationResult) -> ProjectCompatibility:
+    """Keep readability separate from preliminary workflow eligibility."""
+    return ProjectCompatibility(
+        metadata_read_status="AVAILABLE",
+        timeline_read_status="AVAILABLE",
+        schema_status="SUPPORTED",
+        offline_poc_status="OFFLINE_ONLY",
+        production_write_status="NOT_IMPLEMENTED",
+        live_write_status="NOT_VERIFIED",
+        detected_features=list(result.features),
+        blocking_reasons=list(result.blockers),
+        warnings=list(result.warnings),
+        preliminary_silence_profile_status=result.preliminary_silence_status,
+    )

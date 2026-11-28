@@ -31,8 +31,10 @@ Install Python 3.12 and `uv`, then run:
 
 ```powershell
 uv sync --locked
-uv run video-editor --help
+uv run --locked video-editor --help
 ```
+
+If `uv` is installed as a Python module but is not on the shell `PATH`, use `python -m uv --version`, `python -m uv sync --locked`, and `python -m uv run --locked ...`. See [development setup](docs/development.md) for the official Windows installation link.
 
 ## Development
 
@@ -50,6 +52,12 @@ uv run video-editor version
 uv run video-editor doctor
 uv run video-editor doctor --json
 ```
+
+The CLI also provides read-only `projects`, `inspect`, `snapshot`, and
+`capabilities` commands for the locally observed CapCut schema. See the
+[project snapshot contract](docs/contracts/project-snapshot.md) and
+[schema observations](docs/research/capcut-project-schema.md). TASK-002 does
+not write CapCut projects; live editing compatibility remains unverified.
 
 ## Testing
 
@@ -71,4 +79,4 @@ The local configuration may identify the installed CapCut version. This is a use
 
 ## Project Status
 
-Bootstrap hardening is implemented and validated. Media analysis prerequisites are present, but media analysis itself is not implemented. A narrow offline cut proof succeeded on a duplicate in CapCut 9.9.0.4252; a reusable product adapter is still unimplemented and remains `NOT_VERIFIED`. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
+Bootstrap hardening and the read-only TASK-002 project reader are implemented. Media analysis itself, production project writing, timeline mutation, and live editing are not implemented. A narrow offline cut proof succeeded on a duplicate in CapCut 9.9.0.4252; it is separate from the read-only product adapter. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
