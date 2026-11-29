@@ -1,0 +1,23 @@
+[application]
+name = "AI Video Editor"
+local_only = true
+
+[workspace]
+directory = "workspace"
+
+[integrations.capcut]
+enabled = true
+projects_directory = ""
+execution_mode = "auto"
+allow_unknown_schema = false
+allow_direct_write_when_open = false
+
+[tools.ffmpeg]
+executable = "ffmpeg"
+
+[tools.ffprobe]
+executable = "ffprobe"
+
+[logging]
+level = "INFO"
+directory = "workspace/logs"

@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-video-editor"
+version = "0.1.0"
+description = "Extensible local video editing automation engine designed to expose reusable editing capabilities to AI agents and external interfaces."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["psutil>=6.0", "pydantic>=2.8", "rich>=13.9", "typer>=0.12"]
+
+[project.scripts]
+video-editor = "video_editor.cli.main:main"
+
+[dependency-groups]
+dev = ["mypy>=1.11", "pytest>=8.3", "pytest-cov>=5.0", "ruff>=0.6", "types-psutil>=7.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/video_editor"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"config/default.toml" = "video_editor/default.toml"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+extend-exclude = [".uv-python"]
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+tmp_path_retention_policy = "failed"
+addopts = "--basetemp=.pytest_tmp --strict-markers --cov=video_editor --cov-branch --cov-report=term-missing"
+markers = [
+  "unit: isolated unit tests",
+  "integration: integration tests",
+  "contract: interface contract tests",
+  "e2e: end-to-end tests",
+  "requires_ffmpeg: requires FFmpeg",
+  "requires_capcut: requires CapCut Desktop",
+  "requires_windows: requires Windows",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["video_editor"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+strict = true
+warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
