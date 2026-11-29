@@ -27,7 +27,7 @@ Add capabilities to this project and expose them through application use cases. 
 
 ## Current State and Limits
 
-Implemented: layered configuration loading, structured logging, `version`, and read-only environment diagnostics. FFmpeg and FFprobe are available for future media capabilities, but media analysis/editing is not implemented. A one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252. CapCut project reading/writing, timeline mutation, MCP, GUI, cloud services, and AI API integration are not implemented in the product. General product-adapter compatibility remains `NOT_VERIFIED`.
+Implemented: layered configuration loading, structured logging, environment diagnostics, generic project/timeline/media snapshot contracts, and a read-only CapCut Desktop adapter for one locally observed schema. Project listing, exact selection, mirrored JSON inspection, normalization, deterministic fingerprinting, and capability reporting are available through application use cases and CLI commands. Production project writing and timeline mutation are not implemented. A separate one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252; it does not establish production write compatibility. Live editing remains `NOT_VERIFIED`.
 
 ## Planned Capabilities
 

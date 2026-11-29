@@ -1,0 +1,58 @@
+{
+  "id": "timeline-001",
+  "version": 360000,
+  "duration": 3000000,
+  "create_time": 1000,
+  "update_time": 1000,
+  "fps": 30.0,
+  "canvas_config": {
+    "ratio": "original",
+    "width": 1080,
+    "height": 1920,
+    "background": null
+  },
+  "tracks": [
+    {
+      "id": "video-track-001",
+      "type": "video",
+      "segments": [
+        {
+          "id": "segment-001",
+          "material_id": "video-material-001",
+          "source_timerange": {
+            "start": 0,
+            "duration": 3000000
+          },
+          "target_timerange": {
+            "start": 0,
+            "duration": 3000000
+          },
+          "speed": 1.0,
+          "keyframe_refs": []
+        }
+      ]
+    }
+  ],
+  "materials": {
+    "videos": [
+      {
+        "id": "video-material-001",
+        "type": "video",
+        "duration": 3000000,
+        "path": "synthetic-media.bin",
+        "has_audio": true,
+        "width": 1080,
+        "height": 1920
+      }
+    ],
+    "audios": [],
+    "images": [],
+    "texts": [],
+    "transitions": [],
+    "effects": [],
+    "video_effects": [],
+    "audio_effects": [],
+    "plugin_effects": []
+  },
+  "keyframes": []
+}

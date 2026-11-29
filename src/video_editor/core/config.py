@@ -92,6 +92,11 @@ def _default_config_path() -> Path:
     return Path(__file__).resolve().parents[3] / "config" / "default.toml"
 
 
+def machine_local_config_path() -> Path:
+    """Return the ignored, machine-specific configuration path."""
+    return Path(__file__).resolve().parents[3] / "config" / "local.toml"
+
+
 def _read_toml(path: Path) -> dict[str, object]:
     try:
         with path.open("rb") as config_file:
@@ -205,7 +210,7 @@ def load_settings(
     default_data = _read_toml(_default_config_path())
     data = default_data
 
-    local_path = Path(__file__).resolve().parents[3] / "config" / "local.toml"
+    local_path = machine_local_config_path()
     if local_path.is_file():
         data = _merge(data, _read_toml(local_path))
     if config_path is not None:

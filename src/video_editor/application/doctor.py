@@ -7,7 +7,6 @@ import platform
 import re
 import shutil
 import subprocess
-from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from video_editor import __version__
 from video_editor.core.config import Settings
+from video_editor.integrations.capcut.compatibility import capability_report
 
 CheckStatus = Literal["PASSED", "WARNING", "FAILED", "NOT_DETECTED", "NOT_VERIFIED"]
 CompatibilityStatus = Literal["NOT_VERIFIED", "LIVE_SUPPORTED", "OFFLINE_ONLY", "UNSUPPORTED"]
@@ -78,6 +78,12 @@ class CapCutDiagnostic(ReportModel):
     process_names: list[str]
     projects: ProjectsDiagnostic
     compatibility: CompatibilityStatus
+    project_discovery_implemented: bool
+    project_metadata_reader_implemented: bool
+    timeline_reader_implemented: bool
+    supported_schema_handler_implemented: bool
+    production_write_ready: bool
+    live_editing_status: str
 
 
 class Readiness(ReportModel):
@@ -479,11 +485,14 @@ def run_doctor(
     version_result = _version_check(capcut_version)
     compatibility: CompatibilityStatus = "NOT_VERIFIED"
 
-    package_root = Path(__file__).resolve().parents[1]
-    integrations_present = find_spec("video_editor.integrations") is not None
-    adapter_path = package_root / "integrations" / "capcut"
-    reader_present = integrations_present and (adapter_path / "reader.py").is_file()
-    writer_present = integrations_present and (adapter_path / "writer.py").is_file()
+    integration_report = capability_report()
+    integration_statuses = {
+        item.capability_name: item.status for item in integration_report.capabilities
+    }
+    discovery_implemented = integration_statuses.get("discover_projects") == "AVAILABLE"
+    metadata_reader_implemented = integration_statuses.get("inspect_project") == "AVAILABLE"
+    timeline_reader_implemented = integration_statuses.get("read_timeline") == "AVAILABLE"
+    schema_handler_implemented = integration_statuses.get("recognize_schema") == "AVAILABLE"
 
     logging_result = CheckResult(
         status="PASSED" if logging_file_available else "WARNING",
@@ -529,7 +538,26 @@ def run_doctor(
         ),
         "capcut_compatibility": CheckResult(
             status="NOT_VERIFIED",
-            message="CapCut compatibility has not been proven for this editor version and adapter.",
+            message=(
+                "Production writing and live editing are not verified; "
+                "read-only capabilities are reported separately."
+            ),
+        ),
+        "capcut_project_discovery": CheckResult(
+            status="PASSED" if discovery_implemented else "NOT_VERIFIED",
+            message="Project discovery is implemented through the CapCut adapter.",
+        ),
+        "capcut_metadata_reader": CheckResult(
+            status="PASSED" if metadata_reader_implemented else "NOT_VERIFIED",
+            message="Read-only project metadata inspection is implemented.",
+        ),
+        "capcut_timeline_reader": CheckResult(
+            status="PASSED" if timeline_reader_implemented else "NOT_VERIFIED",
+            message="A read-only timeline reader is implemented for the observed schema.",
+        ),
+        "capcut_supported_schema": CheckResult(
+            status="PASSED" if schema_handler_implemented else "NOT_VERIFIED",
+            message="A versioned handler for the locally observed schema is implemented.",
         ),
         "logging": logging_result,
     }
@@ -557,47 +585,25 @@ def run_doctor(
 
     project_inspection_ready = (
         settings.integrations.capcut.enabled
-        and capcut_installation.status == "PASSED"
         and projects.readable
-        and reader_present
-        and compatibility in ("LIVE_SUPPORTED", "OFFLINE_ONLY")
+        and discovery_implemented
+        and metadata_reader_implemented
+        and timeline_reader_implemented
+        and schema_handler_implemented
     )
     inspection_reasons: list[str] = []
     if not projects.readable:
         inspection_reasons.append("The CapCut projects directory is not readable.")
     if not settings.integrations.capcut.enabled:
         inspection_reasons.append("CapCut integration is disabled in configuration.")
-    if not reader_present:
-        inspection_reasons.append("No CapCut project reader is implemented in this package.")
-    if compatibility == "NOT_VERIFIED":
-        inspection_reasons.append("CapCut compatibility is not verified.")
+    if not metadata_reader_implemented:
+        inspection_reasons.append("No read-only CapCut metadata reader is available.")
+    if not timeline_reader_implemented or not schema_handler_implemented:
+        inspection_reasons.append("The supported CapCut timeline schema handler is unavailable.")
 
-    editor_closed = not process_names and process_result.status != "WARNING"
-    mode_allows_editing = (
-        settings.integrations.capcut.execution_mode == "live" and compatibility == "LIVE_SUPPORTED"
-    ) or (
-        settings.integrations.capcut.execution_mode in ("auto", "offline")
-        and compatibility in ("LIVE_SUPPORTED", "OFFLINE_ONLY")
-        and editor_closed
-    )
-    project_editing_ready = (
-        project_inspection_ready and writer_present and projects.writable and mode_allows_editing
-    )
+    project_editing_ready = False
     editing_reasons: list[str] = []
-    if not writer_present:
-        editing_reasons.append("No CapCut project writer is implemented in this package.")
-    if compatibility == "NOT_VERIFIED":
-        editing_reasons.append("No safe CapCut writing compatibility has been proven.")
-    if settings.integrations.capcut.execution_mode == "live" and compatibility != "LIVE_SUPPORTED":
-        editing_reasons.append(
-            "Live mode was requested but no validated live integration is available."
-        )
-    if settings.integrations.capcut.execution_mode == "offline" and not editor_closed:
-        editing_reasons.append("Offline mode requires the CapCut editor to be closed.")
-    if not projects.writable:
-        editing_reasons.append(
-            "The projects directory is not writable or its write access is unknown."
-        )
+    editing_reasons.append("Production project writing is not implemented; TASK-002 is read-only.")
 
     reasons = {
         "development_ready": development_reasons,
@@ -650,6 +656,12 @@ def run_doctor(
             process_names=process_names,
             projects=projects,
             compatibility=compatibility,
+            project_discovery_implemented=discovery_implemented,
+            project_metadata_reader_implemented=metadata_reader_implemented,
+            timeline_reader_implemented=timeline_reader_implemented,
+            supported_schema_handler_implemented=schema_handler_implemented,
+            production_write_ready=False,
+            live_editing_status="NOT_VERIFIED",
         ),
         logging=logging_result,
         checks=checks,
