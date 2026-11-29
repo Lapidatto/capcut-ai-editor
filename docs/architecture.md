@@ -27,7 +27,7 @@ Add capabilities to this project and expose them through application use cases. 
 
 ## Current State and Limits
 
-Implemented: configuration loading, `version`, and read-only environment diagnostics. Not implemented: media editing, timeline mutation, CapCut project writing, MCP, GUI, cloud services, and AI API integration. CapCut project format compatibility remains `NOT_VERIFIED`.
+Implemented: layered configuration loading, structured logging, `version`, and read-only environment diagnostics. FFmpeg and FFprobe are available for future media capabilities, but media analysis/editing is not implemented. A one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252. CapCut project reading/writing, timeline mutation, MCP, GUI, cloud services, and AI API integration are not implemented in the product. General product-adapter compatibility remains `NOT_VERIFIED`.
 
 ## Planned Capabilities
 

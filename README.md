@@ -11,7 +11,7 @@ The Python engine owns deterministic media operations, validation, project handl
 ## Current Capabilities
 
 - `version`: show the package version.
-- `doctor`: inspect the operating system, external tools, and CapCut installation without writing to projects.
+- `doctor`: inspect the operating system, external tools, CapCut installation, workspace, and project-directory access without writing to projects.
 - `doctor --json`: emit structured diagnostic output.
 
 ## Planned Capabilities
@@ -63,6 +63,12 @@ Status: `NOT_VERIFIED`. No safe live or offline project-writing integration has 
 
 Original media and CapCut project files must remain untouched by diagnostics and tests. Unknown project formats must not be written. CapCut is never terminated automatically. See [AGENTS.md](AGENTS.md).
 
+## Configuration
+
+Configuration layers merge in this order (later values override earlier ones): bundled `config/default.toml`, ignored machine-local `config/local.toml`, optional `--config` TOML, environment variables, then explicit CLI options. Supported environment overrides include `VIDEO_EDITOR_WORKSPACE`, `CAPCUT_PROJECTS_DIR`, `CAPCUT_VERSION`, `FFMPEG_PATH`, and `FFPROBE_PATH`. Relative paths resolve from the current working directory. The `doctor` command accepts matching explicit overrides. See [docs/development.md](docs/development.md).
+
+The local configuration may identify the installed CapCut version. This is a user-reported value unless independently read from the application; it does not establish adapter compatibility.
+
 ## Project Status
 
-Bootstrap foundation is in progress. Environment-specific limitations and validation results are recorded in [docs/tasks/TASK-001-REPORT.md](docs/tasks/TASK-001-REPORT.md).
+Bootstrap hardening is implemented and validated. Media analysis prerequisites are present, but media analysis itself is not implemented. A narrow offline cut proof succeeded on a duplicate in CapCut 9.9.0.4252; a reusable product adapter is still unimplemented and remains `NOT_VERIFIED`. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).

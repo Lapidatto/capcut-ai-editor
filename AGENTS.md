@@ -22,6 +22,9 @@ AI Video Editor is an extensible video editing automation engine, not a dedicate
 
 - Never alter original media or production CapCut projects during development or diagnostics.
 - Never write unknown project formats or modify a project while CapCut is open.
+- Editing with CapCut open is permitted only through a proven, safe integration; direct writes to open project files remain prohibited.
+- A detected or user-reported CapCut version does not prove compatibility. Keep integration status `NOT_VERIFIED` until validated for that version and adapter.
+- Use only a disposable project for format inspection or integration experiments, and preserve a verifiable backup before any authorized experiment.
 - Never terminate user processes, hide failures, or invent external APIs.
 - Never run destructive Git operations or claim validation without evidence.
 - Keep processing local unless the user explicitly requests otherwise.

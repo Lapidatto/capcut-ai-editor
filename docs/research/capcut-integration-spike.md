@@ -1,27 +1,32 @@
 # CapCut Integration Research Spike
 
-Research date: 2026-11-29
+Research date: 2026-11-29. User-reported editor version: Desktop 9.9.0.
 
-## Findings
+## Official workflow
 
-No official public CapCut Desktop automation API was established in the sources reviewed. Public community tools commonly generate or modify local draft files (often JSON such as `draft_content.json`) and describe the schema as undocumented and version-sensitive. This is evidence of a community technique, not a supported CapCut contract.
+CapCut's [CapCut × Codex page](https://www.capcut.com/tools/capcut-x-codex) describes a connected workflow where users can provide an existing draft and supporting media, then request supported timeline refinements such as reordering or replacing clips and adjusting text, music, captions, and effects. This is evidence for that official connected workflow. The public page does not establish a Python API, direct access to local Desktop draft files, or compatibility with Desktop 9.9.0.
 
-Candidates reviewed:
+The linked [official installation skill](https://sf16-sg.tiktokcdn.com/obj/eden-sg/962370eh7nupenuhbo/capcut_codex_plugin/SKILL.md) describes installing a Codex plugin and using authentication/permissions. It was reviewed as documentation only; it was not installed or authorized. No CapCut-specific connector was available in the current environment. Cloud/service behavior and local project persistence still need direct validation for this project's requirements.
 
-- [mynrd/capcut_mcp](https://github.com/mynrd/capcut_mcp): community MCP implementation that rewrites project files; its own documentation notes version-specific confirmation and an undocumented format.
-- [yeroshalmiariel-ai/capcut-mcp](https://github.com/yeroshalmiariel-ai/capcut-mcp): community project-file generation and editing; it states there is no public API and does not drive the running application.
-- [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft): community draft-generation library for the related Jianying/CapCut project ecosystem; compatibility with this installed editor build was not validated.
+## Community candidates
 
-Official CapCut product/API status could not be verified from authoritative developer documentation during this spike. No claim of official integration is made.
+- [pyCapCut](https://github.com/GuanYixuan/pyCapCut/blob/main/english_readme.md) generates/edits community-supported draft formats. Its compatibility evidence reaches versions up to 9.5.x in the reviewed table; Desktop 9.9.0 is not established. The project notes API evolution.
+- [capcut_mcp](https://github.com/mynrd/capcut_mcp) manipulates project draft data and describes the format as undocumented/version-sensitive. Its documentation mentions testing on 8.3 and partial JSON/list behavior on 9.8; this does not validate 9.9.0.
 
-## Local Evidence
+These are research candidates only. Neither dependency was installed or executed. No external API or project schema is assumed.
 
-CapCut is installed and running. Its default project directory exists, but no project directories were present at inspection time. The executable's Windows file version is `1.0.0.000000`; that is not enough to identify the editor's own compatibility version.
+## Local evidence and status
 
-## Decision and Compatibility
+CapCut is installed in a `9.9.0.4252` application directory, consistent with the user's reported 9.9.0 version. The open CapCut UI showed `AI_EDITOR_TEST_001` with one timeline clip and displayed duration `00:01:38:23`, rather than the 15-second fixture originally described. The clip's source media remains in its original location. The user confirmed the project was disposable and authorized the test. All experimental writes were limited to the CapCut-generated `-copy` project while the app was closed; the original folder and media stayed unchanged. The app is currently open on the validated copy for user review.
 
-Status: `NOT_VERIFIED`. No project schema was inspected and no write experiment was performed. The editor was open and the environment had no disposable project, so a safe proof of concept could not be run. No community package was installed or executed.
+## Offline proof of concept
 
-## Next Validation
+The user authorized testing this disposable project. CapCut's own Duplicate command created `AI_EDITOR_TEST_001-copy`; a file-level baseline of that CapCut-created copy was saved before experiments. With CapCut closed, a local Python proof script changed only the duplicate's root and nested timeline JSON plus its duration metadata. It removed source interval 5–8 seconds, split the original one-clip video track into two 1x segments, and closed the target timeline gap.
 
-For a later research task, create a new disposable project manually in CapCut, close the editor normally, copy the disposable project to a separate experiment area, and validate any candidate parser against that copy. Do not test writes until a schema-specific backup and restore process and target version are understood. Reopen and save only the disposable project in CapCut and record the exact editor version.
+The CapCut-native duplicate opened on Desktop 9.9.0.4252 with duration `00:01:35:23` (95.766666 seconds). Both segments could be selected in the editor. Playback advanced across the join and reached the final frame at the displayed duration. The copy was saved using CapCut, closed normally, and reopened; the two segments and duration persisted. SHA-256 checks confirmed the original project and source media remained unchanged. The pre-edit CapCut-native duplicate backup also remained unchanged. No export render or objective audio-sync measurement was made.
+
+This supports an `OFFLINE_ONLY` result for this narrow, simple draft and this experimental procedure: one 30 fps video track, one 1x clip with embedded audio, no effects/transitions/text, offline edit on a closed duplicate, then native app reopen/save/reopen validation. It does not establish a reusable production adapter, support for other project features, or live editing. Product compatibility remains `NOT_VERIFIED` until the adapter and broader safety behavior are implemented and reviewed. Direct writes to unknown formats and open projects remain prohibited.
+
+## Next validation
+
+Next, independently validate restoration from the pristine native-copy backup and define a versioned adapter contract before production code is considered. Expand the disposable fixture matrix before supporting tracks with effects, transitions, text, speed changes, or multiple clips. Never test by writing into the source project or an open project.
