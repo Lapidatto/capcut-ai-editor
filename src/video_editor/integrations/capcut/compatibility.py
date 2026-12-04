@@ -1,4 +1,4 @@
-"""Read-only CapCut integration and operation capability classification."""
+"""CapCut integration and operation capability classification."""
 
 from __future__ import annotations
 
@@ -81,14 +81,29 @@ def capability_report(
                 constraints=["Only validated single-video-track, 1x projects are supported."],
             ),
             CapabilityResult(
+                capability_name="plan_cuts",
+                status="AVAILABLE" if schema_available else "BLOCKED",
+                reason="Generic original-coordinate cut planning is implemented.",
+                constraints=[
+                    "Requires a continuous 1x video timeline and matching media frame rate."
+                ],
+            ),
+            CapabilityResult(
                 capability_name="remove_intervals",
-                status="NOT_IMPLEMENTED",
-                reason="Timeline mutation is outside TASK-002.",
+                status="NOT_VERIFIED",
+                reason="Generic interval transformation and Ripple Delete are implemented.",
+                constraints=["Project mutation remains unverified pending CapCut validation."],
             ),
             CapabilityResult(
                 capability_name="write_project",
-                status="NOT_IMPLEMENTED",
-                reason="All production project operations in TASK-002 are read-only.",
+                status="NOT_VERIFIED",
+                reason=(
+                    "Offline writing is implemented; the production adapter still needs validation."
+                ),
+                constraints=[
+                    "Requires CapCut 9.9.0.4252, CapCut closed, an eligible project, "
+                    "and a verified backup."
+                ],
             ),
             CapabilityResult(
                 capability_name="live_editing",
@@ -106,7 +121,7 @@ def project_compatibility(result: NormalizationResult) -> ProjectCompatibility:
         timeline_read_status="AVAILABLE",
         schema_status="SUPPORTED",
         offline_poc_status="OFFLINE_ONLY",
-        production_write_status="NOT_IMPLEMENTED",
+        production_write_status="NOT_VERIFIED",
         live_write_status="NOT_VERIFIED",
         detected_features=list(result.features),
         blocking_reasons=list(result.blockers),

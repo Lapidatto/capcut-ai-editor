@@ -99,3 +99,51 @@ class UnsupportedAudioTimestampError(VideoEditorError):
 
 class InvalidSilenceProfileError(VideoEditorError):
     """Raised when silence profile values are outside supported limits."""
+
+
+class InvalidCutIntervalError(VideoEditorError):
+    """Raised when a requested timeline removal interval is invalid."""
+
+
+class InvalidCutPlanError(VideoEditorError):
+    """Raised when a cut plan is malformed or internally inconsistent."""
+
+
+class ProjectStateChangedError(VideoEditorError):
+    """Raised when the project changed after a plan was created."""
+
+
+class MediaStateChangedError(VideoEditorError):
+    """Raised when the source media identity changed after planning."""
+
+
+class CapCutProjectOpenError(VideoEditorError):
+    """Raised when CapCut is running and direct offline writes are unsafe."""
+
+
+class CapCutStateUnknownError(VideoEditorError):
+    """Raised when the CapCut process state cannot be established safely."""
+
+
+class RemovalLimitExceededError(VideoEditorError):
+    """Raised when a requested operation removes too much timeline content."""
+
+
+class EmptyTimelineNotAllowedError(VideoEditorError):
+    """Raised when an edit would remove the complete timeline."""
+
+
+class ProjectWriteError(VideoEditorError):
+    """Raised when persisting a CapCut project failed."""
+
+
+class ProjectValidationError(VideoEditorError):
+    """Raised when the written project does not match the expected result."""
+
+
+class BackupError(VideoEditorError):
+    """Raised when a verified project backup cannot be prepared."""
+
+
+class RecoveryRequiredError(VideoEditorError):
+    """Raised when a partial edit could not be safely rolled back."""

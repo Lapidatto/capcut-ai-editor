@@ -351,6 +351,9 @@ def test_doctor_reports_readiness_and_preserves_project_hashes(
     assert report.readiness.project_editing_ready is False
     assert report.capcut.compatibility == "NOT_VERIFIED"
     assert report.capcut.version_value is None
+    assert report.capcut.cut_planning_implemented is True
+    assert report.capcut.offline_writer_implemented is True
+    assert report.capcut.production_write_ready is False
     assert report.capcut.projects.readable is True
     assert _hash_tree(project) == before
     assert {item.name for item in project.iterdir()} == {"timeline.json", "media.bin"}
@@ -416,5 +419,5 @@ def test_doctor_readiness_reflects_missing_workspace_tools_and_reader(
     assert report.readiness.project_editing_ready is False
     assert any("Python 3.12" in reason for reason in report.readiness.reasons["development_ready"])
     assert any(
-        "not implemented" in reason for reason in report.readiness.reasons["project_editing_ready"]
+        "NOT_VERIFIED" in reason for reason in report.readiness.reasons["project_editing_ready"]
     )

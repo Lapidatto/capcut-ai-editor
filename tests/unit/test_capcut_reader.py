@@ -213,7 +213,7 @@ def test_oversized_project_json_is_rejected(tmp_path: Path) -> None:
         reader_for(root).inspect_project(reader_for(root).discover_projects()[0])
 
 
-def test_capabilities_never_claim_production_write_or_live_editing(tmp_path: Path) -> None:
+def test_capabilities_keep_unvalidated_writer_and_live_editing_unverified(tmp_path: Path) -> None:
     root = tmp_path / "drafts"
     project = copy_project(root)
     reader = reader_for(root)
@@ -221,7 +221,8 @@ def test_capabilities_never_claim_production_write_or_live_editing(tmp_path: Pat
     report = reader.get_capabilities(reference)
     statuses = {item.capability_name: item.status for item in report.capabilities}
 
-    assert statuses["write_project"] == "NOT_IMPLEMENTED"
+    assert statuses["write_project"] == "NOT_VERIFIED"
+    assert statuses["remove_intervals"] == "NOT_VERIFIED"
     assert statuses["live_editing"] == "NOT_VERIFIED"
     assert project.exists()
 

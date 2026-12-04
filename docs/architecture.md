@@ -13,9 +13,9 @@ AI Video Editor is a single local-first engine for reusable video editing automa
 
 ## Module Boundaries
 
-`core/` owns configuration, shared types, and errors. `application/` orchestrates use cases. `audio/` contains editor-independent FFprobe and FFmpeg processing. `integrations/` contains external adapters such as the read-only CapCut project reader. `services/` holds cross-cutting functions. `cli/` is only an interface.
+`core/` owns configuration, shared types, and errors. `application/` orchestrates use cases. `audio/` contains editor-independent FFprobe and FFmpeg processing. `editing/` contains editor-independent interval normalization and deterministic timeline planning. `integrations/` contains editor adapters, including the CapCut project reader and guarded offline writer. `services/` holds cross-cutting functions such as minimal backup. `cli/` is only an interface.
 
-Modules are added as concrete capabilities enter scope; the repository currently includes the project reader and audio inspection components, without placeholder packages for future features. Tests are grouped by unit, integration, contract, and end-to-end scope.
+Modules are added as concrete capabilities enter scope, without placeholder packages for future features. Tests are grouped by unit, integration, contract, and end-to-end scope.
 
 ## Execution Flow
 
@@ -27,7 +27,7 @@ Add capabilities to this project and expose them through application use cases. 
 
 ## Current State and Limits
 
-Implemented: layered configuration loading, structured logging, environment diagnostics, generic project/timeline/media snapshot contracts, and a read-only CapCut Desktop adapter for one locally observed schema. Project listing, exact selection, mirrored JSON inspection, normalization, deterministic fingerprinting, and capability reporting are available through application use cases and CLI commands. TASK-003 adds reusable FFprobe media inspection, FFmpeg silence detection, and mapping from source-time intervals to supported 1x timeline segments. These operations do not modify media or projects and do not use an LLM. Production project writing and timeline mutation are not implemented. A separate one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252; it does not establish production write compatibility. Live editing remains `NOT_VERIFIED`.
+Implemented: layered configuration loading, structured logging, environment diagnostics, generic project/timeline/media snapshot contracts, CapCut project discovery and reading for one observed schema, FFprobe media inspection, FFmpeg silence detection and mapping, and generic timeline cut planning. Cut intervals use original timeline microseconds and are rounded inward to full frames. The CapCut offline writer reconstructs kept segments, applies Ripple Delete, updates the mirrored timeline JSON and duration metadata, checks project and media identity, and validates its output. Before writing it backs up and verifies only the three project files it changes. A transaction journal supports basic rollback after partial failure and refuses to overwrite unexpected external changes. Structural writes, multiple cuts, silence-derived cuts with padding, and controlled recovery have passed on disposable copies. CapCut UI validation of the product writer is pending, so write compatibility remains `NOT_VERIFIED`; live editing also remains `NOT_VERIFIED`. Source media is not modified and no LLM is used for timeline calculations.
 
 ## Planned Capabilities
 

@@ -58,6 +58,32 @@ def test_help_lists_commands() -> None:
     assert result.exit_code == 0
     assert "doctor" in result.stdout
     assert "version" in result.stdout
+    assert "plan-cuts" in result.stdout
+    assert "apply-cuts" in result.stdout
+
+
+def test_plan_cuts_json_error_identifies_planning_operation() -> None:
+    result = runner.invoke(app, ["plan-cuts", "--project", "disposable", "--json"])
+
+    assert result.exit_code == 2
+    payload = json.loads(result.stdout)
+    assert payload["operation"] == "plan_cuts"
+    assert payload["error_code"] == "INVALID_INPUT"
+
+
+def test_apply_cuts_reports_invalid_cut_plan_json(tmp_path: Path) -> None:
+    plan = tmp_path / "invalid-plan.json"
+    plan.write_text("{}", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        ["apply-cuts", "--project", "disposable", "--plan", str(plan), "--json"],
+    )
+
+    assert result.exit_code == 2
+    payload = json.loads(result.stdout)
+    assert payload["operation"] == "apply_cuts"
+    assert payload["error_code"] == "INVALID_CUT_PLAN"
 
 
 def test_version() -> None:

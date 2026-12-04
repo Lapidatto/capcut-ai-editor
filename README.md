@@ -2,7 +2,7 @@
 
 ## Overview
 
-AI Video Editor is a local, extensible engine for video editing automation. It exposes reusable technical capabilities to interfaces and AI agents. Silence removal is a planned first editing capability; it does not define the project's overall scope.
+AI Video Editor is a local, extensible engine for video editing automation. It exposes reusable technical capabilities to interfaces and AI agents. Silence removal is one possible use of its generic editing engine; it does not define the project's overall scope.
 
 ## Architecture
 
@@ -14,12 +14,15 @@ The Python engine owns deterministic media operations, validation, project handl
 - `doctor`: inspect the operating system, external tools, CapCut installation, workspace, and project-directory access without writing to projects.
 - `doctor --json`: emit structured diagnostic output.
 - `projects` and `inspect --json`: discover and read projects supported by the observed CapCut schema.
-- `capabilities --json`: report read support and unavailable editing operations.
+- `capabilities --json`: report supported, unavailable, and unverified operations.
 - `probe-media --media <file> --json`: inspect local streams and timestamps with FFprobe.
 - `analyze-silence --media <file> --profile balanced --json`: detect silence using FFmpeg.
 - `analyze-silence --project <name> --json`: map media silence intervals onto supported 1x timeline segments.
+- `plan-cuts --project <name> --remove 5:8 --remove 15:18 --json`: plan generic removals in original timeline seconds.
+- `plan-cuts --project <name> --analysis <file> --padding-before 0.15 --padding-after 0.15 --json`: plan cuts from an existing TASK-003 analysis.
+- `apply-cuts --project <name> --plan <file> --dry-run --json`: validate without writing; omit `--dry-run` to apply.
 
-Silence profiles are deterministic amplitude thresholds, not editorial judgments. Results include raw source intervals; configured padding is reported but does not change those intervals. Both commands are read-only. Silence removal, project writes, live editing, and MCP are not implemented.
+Silence profiles are deterministic amplitude thresholds, not editorial judgments. Analysis is read-only. Cut plans use original timeline microseconds, are aligned inward to complete frames, and reconstruct the kept segments with Ripple Delete. The CapCut offline writer currently limits itself to the locally observed schema and exact build 9.9.0.4252, requires CapCut closed and an eligible single-video 1x project, and backs up only the three project JSON files it changes. It never writes source media. The writer has passed structural validation on disposable copies; CapCut open, playback, save, and reopen validation is pending. Until then, write capability remains `NOT_VERIFIED`. Live editing, MCP, skills, and the TASK-005 workflow are not implemented.
 
 ## Planned Capabilities
 
@@ -60,11 +63,17 @@ uv run video-editor doctor
 uv run video-editor doctor --json
 ```
 
-The CLI also provides read-only `projects`, `inspect`, `snapshot`,
-`capabilities`, `probe-media`, and `analyze-silence` commands. See the
-[project snapshot contract](docs/contracts/project-snapshot.md) and
-[schema observations](docs/research/capcut-project-schema.md). TASK-002 does
-not write CapCut projects; live editing compatibility remains unverified.
+The CLI also provides `projects`, `inspect`, `snapshot`, `capabilities`,
+`probe-media`, `analyze-silence`, `plan-cuts`, and `apply-cuts`. Explicit
+`--remove` values are `start:end` seconds measured against the original
+timeline; repeated options accept multiple intervals. Plans are JSON files and
+must be applied to the same project fingerprint and media identity. A backup
+and transaction record are created under the configured workspace before any
+write. A partial write is restored when project hashes still match; otherwise
+the command returns `RECOVERY_REQUIRED` and preserves the backup. See the
+[project snapshot contract](docs/contracts/project-snapshot.md),
+[schema observations](docs/research/capcut-project-schema.md), and
+[compatibility notes](docs/compatibility.md).
 
 ## Testing
 
@@ -72,7 +81,7 @@ Tests are divided by unit, integration, contract, and end-to-end markers. Unit t
 
 ## CapCut Compatibility
 
-Read-only inspection is validated for the observed schema against disposable local projects. Production writing is `NOT_IMPLEMENTED`; live editing is `NOT_VERIFIED`. The separate offline cut POC does not establish product writing compatibility. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
+Read-only inspection is validated for the observed schema against disposable local projects. The product writer has been exercised on disposable copies and passed structural validation, but its CapCut UI validation is pending; write compatibility remains `NOT_VERIFIED`. Live editing is `NOT_VERIFIED`. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
 
 ## Security
 
@@ -86,4 +95,4 @@ The local configuration may identify the installed CapCut version. This is a use
 
 ## Project Status
 
-Bootstrap hardening, the read-only TASK-002 project reader, and read-only TASK-003 media inspection and silence analysis are implemented. Production project writing, timeline mutation, and live editing are not implemented. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [TASK-003 report](docs/tasks/TASK-003-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
+TASK-001, TASK-001.1, TASK-002, and TASK-003 are implemented. TASK-004's generic planner, offline writer, backup, recovery, and CLI are implemented and structurally validated on disposable copies; manual CapCut validation remains pending. TASK-005 has not started. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [TASK-003 report](docs/tasks/TASK-003-REPORT.md), [TASK-004 report](docs/tasks/TASK-004-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).

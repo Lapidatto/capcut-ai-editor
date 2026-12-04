@@ -12,12 +12,14 @@ from typing import Annotated, NoReturn
 from uuid import uuid4
 
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 
 from video_editor import __version__
 from video_editor.application.analyze_media import inspect_media
 from video_editor.application.analyze_silence import analyze_media_silence, analyze_project_silence
+from video_editor.application.apply_edit import apply_cut_plan
 from video_editor.application.doctor import DiagnosticReport, run_doctor
 from video_editor.application.inspect_project import (
     get_project_capabilities,
@@ -27,6 +29,7 @@ from video_editor.application.inspect_project import (
     inspect_project as inspect_project_use_case,
 )
 from video_editor.application.list_projects import list_projects
+from video_editor.application.plan_edit import plan_cuts_from_analysis, plan_explicit_cuts
 from video_editor.audio.silence_detector import build_detection_config
 from video_editor.core import config as config_module
 from video_editor.core.config import SettingsOverrides, load_settings
@@ -34,29 +37,44 @@ from video_editor.core.errors import (
     AmbiguousAudioStreamError,
     AmbiguousProjectError,
     AudioAnalysisTimeoutError,
+    BackupError,
+    CapCutProjectOpenError,
+    CapCutStateUnknownError,
     ConfigurationError,
+    EmptyTimelineNotAllowedError,
     FFmpegExecutionError,
     FFmpegUnavailableError,
     FFprobeExecutionError,
     FFprobeUnavailableError,
     InvalidAudioStreamError,
+    InvalidCutIntervalError,
+    InvalidCutPlanError,
     InvalidMediaError,
     InvalidProjectReferenceError,
     InvalidSilenceProfileError,
     InvalidTemporalRangeError,
     MediaAudioNotFoundError,
     MediaNotFoundError,
+    MediaStateChangedError,
     ProjectAccessError,
     ProjectIncompatibleError,
     ProjectIntegrityError,
     ProjectNotFoundError,
+    ProjectStateChangedError,
+    ProjectValidationError,
+    ProjectWriteError,
+    RecoveryRequiredError,
+    RemovalLimitExceededError,
     UnsupportedAudioTimestampError,
     UnsupportedPlaybackSpeedError,
     UnsupportedSchemaError,
     VideoEditorError,
 )
+from video_editor.core.models.editing import CutPlan
 from video_editor.core.models.project import ProjectReference, ProjectSelector, ProjectSnapshot
+from video_editor.editing.intervals import parse_remove_interval, seconds_to_microseconds
 from video_editor.integrations.capcut.reader import CapCutProjectReader
+from video_editor.integrations.capcut.writer import CapCutProjectWriter
 from video_editor.services.logging import configure_logging
 
 app = typer.Typer(help="Local video editing automation engine.", no_args_is_help=True)
@@ -463,6 +481,286 @@ def analyze_silence_command(
             )
     except (VideoEditorError, ValueError) as exc:
         _audio_error(exc, json_output)
+    typer.echo(result.model_dump_json(indent=2)) if json_output else Console().print_json(
+        result.model_dump_json(indent=2)
+    )
+
+
+def _edit_error(exc: Exception, json_output: bool, *, operation: str = "apply_cuts") -> NoReturn:
+    mapping: dict[type[Exception], tuple[str, str, str, bool, bool, bool]] = {
+        InvalidCutIntervalError: (
+            "INVALID_CUT_INTERVAL",
+            "A removal interval is invalid.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        OSError: (
+            "FILE_ACCESS_FAILED",
+            "A local plan or project file could not be accessed.",
+            "FAILED",
+            False,
+            False,
+            False,
+        ),
+        InvalidCutPlanError: (
+            "INVALID_CUT_PLAN",
+            "The CutPlan is invalid or inconsistent.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        ProjectIncompatibleError: (
+            "PROJECT_INCOMPATIBLE",
+            "This project is outside the supported writing scope.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        ProjectStateChangedError: (
+            "PROJECT_STATE_CHANGED",
+            "The project changed after planning.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        MediaStateChangedError: (
+            "MEDIA_STATE_CHANGED",
+            "The source media changed after planning.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        CapCutProjectOpenError: (
+            "CAPCUT_PROJECT_OPEN",
+            "Close CapCut before applying offline edits.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        CapCutStateUnknownError: (
+            "CAPCUT_STATE_UNKNOWN",
+            "CapCut process state could not be verified.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        RemovalLimitExceededError: (
+            "REMOVAL_LIMIT_EXCEEDED",
+            "The requested removal exceeds the configured limit.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        EmptyTimelineNotAllowedError: (
+            "EMPTY_TIMELINE_NOT_ALLOWED",
+            "The operation would remove all timeline content.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        BackupError: (
+            "BACKUP_FAILED",
+            "A verified backup could not be prepared; no edit was applied.",
+            "FAILED",
+            False,
+            False,
+            False,
+        ),
+        ProjectWriteError: (
+            "PROJECT_WRITE_FAILED",
+            "Writing failed; the original project state was restored.",
+            "ROLLED_BACK",
+            False,
+            True,
+            True,
+        ),
+        ProjectValidationError: (
+            "PROJECT_VALIDATION_FAILED",
+            "The written project failed structural validation.",
+            "ROLLED_BACK",
+            False,
+            True,
+            True,
+        ),
+        RecoveryRequiredError: (
+            "RECOVERY_REQUIRED",
+            "Recovery needs attention; the backup has been preserved.",
+            "RECOVERY_REQUIRED",
+            True,
+            False,
+            True,
+        ),
+        ConfigurationError: (
+            "CONFIGURATION_INVALID",
+            "The active configuration is invalid.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        InvalidProjectReferenceError: (
+            "PROJECT_SELECTOR_INVALID",
+            "Select one project inside the configured project root.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+        ValueError: (
+            "INVALID_INPUT",
+            "The provided edit options are invalid.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
+    }
+    code, message, status, changed, recovered, backup_available = (
+        "EDIT_OPERATION_FAILED",
+        "The edit operation could not be completed.",
+        "FAILED",
+        False,
+        False,
+        False,
+    )
+    for error_type, details in mapping.items():
+        if isinstance(exc, error_type):
+            code, message, status, changed, recovered, backup_available = details
+            break
+    operation_id = str(uuid4())
+    logging.getLogger("video_editor.cli").error(
+        "operation_id=%s operation=apply_cuts status=%s error_code=%s error_type=%s detail=%s",
+        operation_id,
+        status,
+        code,
+        type(exc).__name__,
+        str(exc),
+    )
+    payload = {
+        "status": status,
+        "operation": operation,
+        "operation_id": operation_id,
+        "error_code": code,
+        "message": message,
+        "project_changed": changed,
+        "recovered": recovered,
+        "recovery_available": backup_available,
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False))
+    else:
+        stderr_console.print(f"[red]{code}:[/red] {message} operation_id={operation_id}")
+    raise typer.Exit(code=2) from exc
+
+
+@app.command("plan-cuts")
+def plan_cuts_command(
+    project: Annotated[str | None, typer.Option("--project")] = None,
+    project_id: Annotated[str | None, typer.Option("--project-id")] = None,
+    project_path: Annotated[Path | None, typer.Option("--project-path")] = None,
+    remove: Annotated[
+        list[str] | None, typer.Option("--remove", help="Original timeline seconds as start:end.")
+    ] = None,
+    analysis: Annotated[Path | None, typer.Option("--analysis")] = None,
+    max_removal_ratio: Annotated[Decimal, typer.Option("--max-removal-ratio")] = Decimal("0.7"),
+    padding_before: Annotated[Decimal | None, typer.Option("--padding-before")] = None,
+    padding_after: Annotated[Decimal | None, typer.Option("--padding-after")] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Optional path to save the CutPlan JSON.")
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    capcut_projects_dir: Annotated[Path | None, typer.Option("--capcut-projects-dir")] = None,
+    ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
+) -> None:
+    """Plan generic removals against the original timeline; do not modify the project."""
+    try:
+        if (analysis is None) == (not remove):
+            raise ValueError("Provide one or more --remove intervals or one --analysis file.")
+        settings = load_settings(
+            config_path,
+            SettingsOverrides(ffprobe=ffprobe, capcut_projects_directory=capcut_projects_dir),
+        )
+        reader = _project_reader(config_path, capcut_projects_dir, "plan-cuts")
+        selector = _selector(project, project_id, project_path)
+        if analysis is not None:
+            plan = plan_cuts_from_analysis(
+                reader,
+                settings,
+                selector,
+                analysis,
+                max_removal_ratio=max_removal_ratio,
+                padding_before_us=(
+                    seconds_to_microseconds(padding_before) if padding_before is not None else None
+                ),
+                padding_after_us=(
+                    seconds_to_microseconds(padding_after) if padding_after is not None else None
+                ),
+            )
+        else:
+            intervals = [parse_remove_interval(item) for item in (remove or [])]
+            plan = plan_explicit_cuts(
+                reader, settings, selector, intervals, max_removal_ratio=max_removal_ratio
+            )
+        encoded = plan.model_dump_json(indent=2)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(encoded + "\n", encoding="utf-8")
+    except (VideoEditorError, ValueError, OSError) as exc:
+        _edit_error(exc, json_output, operation="plan_cuts")
+    if json_output:
+        typer.echo(encoded)
+    else:
+        Console().print_json(encoded)
+
+
+@app.command("apply-cuts")
+def apply_cuts_command(
+    project: Annotated[str | None, typer.Option("--project")] = None,
+    project_id: Annotated[str | None, typer.Option("--project-id")] = None,
+    project_path: Annotated[Path | None, typer.Option("--project-path")] = None,
+    plan_path: Annotated[Path | None, typer.Option("--plan")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    capcut_projects_dir: Annotated[Path | None, typer.Option("--capcut-projects-dir")] = None,
+    ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
+) -> None:
+    """Apply a previously validated CutPlan to one explicitly selected project."""
+    try:
+        if plan_path is None:
+            raise ValueError("Provide a CutPlan path using --plan.")
+        with plan_path.open("rb") as stream:
+            payload = stream.read(16 * 1024 * 1024 + 1)
+        if len(payload) > 16 * 1024 * 1024:
+            raise InvalidCutPlanError("CutPlan JSON exceeds the supported size limit.")
+        try:
+            plan = CutPlan.model_validate_json(payload)
+        except ValidationError as exc:
+            raise InvalidCutPlanError("The CutPlan JSON is malformed or invalid.") from exc
+        selector = _selector(project, project_id, project_path)
+        settings = load_settings(
+            config_path,
+            SettingsOverrides(ffprobe=ffprobe, capcut_projects_directory=capcut_projects_dir),
+        )
+        reader = _project_reader(config_path, capcut_projects_dir, "apply-cuts")
+        reference = reader.resolve_project(selector)
+        if reference.project_id != plan.project_id or reference.project_name != plan.project_name:
+            raise ProjectStateChangedError("The selected project does not match this CutPlan.")
+        writer = CapCutProjectWriter(reader, settings)
+        result = apply_cut_plan(writer, plan, dry_run=dry_run)
+    except (VideoEditorError, ValueError, OSError) as exc:
+        _edit_error(exc, json_output)
     typer.echo(result.model_dump_json(indent=2)) if json_output else Console().print_json(
         result.model_dump_json(indent=2)
     )

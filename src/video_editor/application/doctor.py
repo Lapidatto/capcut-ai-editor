@@ -82,6 +82,8 @@ class CapCutDiagnostic(ReportModel):
     project_metadata_reader_implemented: bool
     timeline_reader_implemented: bool
     supported_schema_handler_implemented: bool
+    cut_planning_implemented: bool
+    offline_writer_implemented: bool
     production_write_ready: bool
     live_editing_status: str
 
@@ -493,6 +495,8 @@ def run_doctor(
     metadata_reader_implemented = integration_statuses.get("inspect_project") == "AVAILABLE"
     timeline_reader_implemented = integration_statuses.get("read_timeline") == "AVAILABLE"
     schema_handler_implemented = integration_statuses.get("recognize_schema") == "AVAILABLE"
+    cut_planning_implemented = integration_statuses.get("plan_cuts") == "AVAILABLE"
+    offline_writer_implemented = True
 
     logging_result = CheckResult(
         status="PASSED" if logging_file_available else "WARNING",
@@ -559,6 +563,17 @@ def run_doctor(
             status="PASSED" if schema_handler_implemented else "NOT_VERIFIED",
             message="A versioned handler for the locally observed schema is implemented.",
         ),
+        "capcut_cut_planning": CheckResult(
+            status="PASSED" if cut_planning_implemented else "NOT_VERIFIED",
+            message="Generic original-coordinate cut planning is implemented.",
+        ),
+        "capcut_offline_writer": CheckResult(
+            status="NOT_VERIFIED",
+            message=(
+                "The offline writer is implemented, but editor opening and playback "
+                "validation is pending."
+            ),
+        ),
         "logging": logging_result,
     }
 
@@ -603,7 +618,9 @@ def run_doctor(
 
     project_editing_ready = False
     editing_reasons: list[str] = []
-    editing_reasons.append("Production project writing is not implemented; TASK-002 is read-only.")
+    editing_reasons.append(
+        "Offline writing is implemented but remains NOT_VERIFIED pending CapCut validation."
+    )
 
     reasons = {
         "development_ready": development_reasons,
@@ -660,6 +677,8 @@ def run_doctor(
             project_metadata_reader_implemented=metadata_reader_implemented,
             timeline_reader_implemented=timeline_reader_implemented,
             supported_schema_handler_implemented=schema_handler_implemented,
+            cut_planning_implemented=cut_planning_implemented,
+            offline_writer_implemented=offline_writer_implemented,
             production_write_ready=False,
             live_editing_status="NOT_VERIFIED",
         ),
