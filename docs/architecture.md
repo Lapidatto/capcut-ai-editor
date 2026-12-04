@@ -15,7 +15,7 @@ AI Video Editor is a single local-first engine for reusable video editing automa
 
 `core/` owns configuration, shared types, and errors. `application/` orchestrates use cases. `audio/` contains editor-independent FFprobe and FFmpeg processing. `integrations/` contains external adapters such as the read-only CapCut project reader. `services/` holds cross-cutting functions. `cli/` is only an interface.
 
-Only modules required by working bootstrap features are present; planned directories are not populated with empty placeholders. Tests are grouped by unit, integration, contract, and end-to-end scope.
+Modules are added as concrete capabilities enter scope; the repository currently includes the project reader and audio inspection components, without placeholder packages for future features. Tests are grouped by unit, integration, contract, and end-to-end scope.
 
 ## Execution Flow
 
@@ -31,4 +31,4 @@ Implemented: layered configuration loading, structured logging, environment diag
 
 ## Planned Capabilities
 
-Audio analysis, silence detection, segment operations, timeline rearrangement, transcription, captions, effects, transitions, framing and zoom, multitrack editing, and export.
+Speech transcription and analysis, segment operations, timeline rearrangement, captions, effects, transitions, framing and zoom, multitrack editing, and export.

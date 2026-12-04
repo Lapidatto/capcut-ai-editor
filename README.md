@@ -68,7 +68,7 @@ not write CapCut projects; live editing compatibility remains unverified.
 
 ## Testing
 
-Tests are divided by unit, integration, contract, and end-to-end markers. The initial unit suite does not require CapCut or FFmpeg.
+Tests are divided by unit, integration, contract, and end-to-end markers. Unit tests do not require CapCut or FFmpeg; local integration checks use generated media and disposable projects.
 
 ## CapCut Compatibility
 
