@@ -98,10 +98,21 @@ def _validate_frame_rate(snapshot: ProjectSnapshot, probe: MediaProbeResult) -> 
         raise ProjectIncompatibleError(
             "A known timeline rate and exactly one video stream are required."
         )
-    media_rate = probe.video_streams[0].frame_rate
-    timebase = probe.video_streams[0].timebase
-    if media_rate is None or not timebase:
-        raise ProjectIncompatibleError("Media frame rate and timebase must both be known.")
+    stream = probe.video_streams[0]
+    media_rate = stream.frame_rate
+    timebase = stream.timebase
+    if (
+        media_rate is None
+        or not timebase
+        or stream.real_frame_rate is None
+        or stream.average_frame_rate is None
+        or stream.frame_count is None
+        or stream.constant_frame_timing is not True
+        or probe.duration_us is None
+    ):
+        raise ProjectIncompatibleError(
+            "Reliable CFR metadata is unavailable; safe frame-accurate editing is blocked."
+        )
     try:
         numerator, denominator = (int(part) for part in timebase.split("/", maxsplit=1))
     except (ValueError, TypeError) as exc:
@@ -112,6 +123,17 @@ def _validate_frame_rate(snapshot: ProjectSnapshot, probe: MediaProbeResult) -> 
         raise ProjectIncompatibleError(
             "Timeline and source video frame rates differ; safe cut alignment is unverified."
         )
+    if (
+        stream.real_frame_rate != stream.average_frame_rate
+        or media_rate != stream.average_frame_rate
+    ):
+        raise ProjectIncompatibleError("Variable or ambiguous frame timing is not supported.")
+    expected_frames = Fraction(probe.duration_us, MICROSECONDS_PER_SECOND) * Fraction(media_rate)
+    if (
+        stream.frame_count < int(expected_frames) - 1
+        or stream.frame_count > int(expected_frames) + 1
+    ):
+        raise ProjectIncompatibleError("Frame count and duration do not establish constant timing.")
     return timeline_rate
 
 
@@ -326,6 +348,7 @@ def create_cut_plan(
         project_id=project_id,
         project_name=snapshot.project_reference.project_name
         or snapshot.project_reference.project_path.name,
+        project_path=snapshot.project_reference.project_path.resolve(strict=True),
         project_fingerprint=snapshot.project_fingerprint,
         original_duration_us=duration,
         expected_duration_us=duration - removed,
@@ -412,8 +435,8 @@ def plan_silence_intervals(
     intervals: list[RemoveInterval] = []
     warnings: list[str] = []
     for start, end, _segment_id, _source_end in runs:
-        effective_start = start if start == 0 else start + before
-        effective_end = end if end == duration else end - after
+        effective_start = start if start == 0 else start + after
+        effective_end = end if end == duration else end - before
         if effective_end <= effective_start:
             warnings.append(f"Padded silence interval {start}:{end} is empty and was discarded.")
             continue

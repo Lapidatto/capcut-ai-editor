@@ -86,6 +86,7 @@ def capability_report(
                 reason="Generic original-coordinate cut planning is implemented.",
                 constraints=[
                     "Requires a continuous 1x video timeline and matching media frame rate."
+                    " CFR presentation timestamps must be verifiably constant."
                 ],
             ),
             CapabilityResult(
@@ -102,7 +103,7 @@ def capability_report(
                 ),
                 constraints=[
                     "Requires CapCut 9.9.0.4252, CapCut closed, an eligible project, "
-                    "and a verified backup."
+                    "an exact project path, constant frame timestamps, and a verified backup."
                 ],
             ),
             CapabilityResult(

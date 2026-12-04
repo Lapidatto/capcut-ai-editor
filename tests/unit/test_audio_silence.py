@@ -1,10 +1,13 @@
+import json
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from video_editor.application.analyze_silence import map_silences_to_timeline, select_audio_stream
+from video_editor.audio import ffprobe as ffprobe_module
 from video_editor.audio.ffprobe import _parse_probe
+from video_editor.audio.process import CommandResult
 from video_editor.audio.silence_detector import (
     build_detection_config,
     parse_silencedetect_events,
@@ -116,6 +119,10 @@ def test_probe_parsing_normalizes_container_start_and_inspects_streams() -> None
                     "sample_rate": "48000",
                     "channels": 1,
                     "start_time": "2.0",
+                    "avg_frame_rate": "30/1",
+                    "r_frame_rate": "30/1",
+                    "nb_frames": "90",
+                    "duration": "3.0",
                 }
             ],
         },
@@ -125,6 +132,34 @@ def test_probe_parsing_normalizes_container_start_and_inspects_streams() -> None
     assert result.timestamp_origin_us == 2_000_000
     assert result.audio_streams[0].stream_index == 0
     assert result.video_streams == []
+
+
+@pytest.mark.parametrize(
+    ("timestamps", "expected"),
+    [([0, 20, 40, 60], True), ([0, 20, 39, 59], False), ([0, 40, 80, 120], False)],
+)
+def test_cfr_validation_matches_pts_step_to_rate_and_timebase(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timestamps: list[int], expected: bool
+) -> None:
+    media = tmp_path / "frames.mp4"
+    media.write_bytes(b"placeholder")
+    monkeypatch.setattr(ffprobe_module, "resolve_executable", lambda _name: "ffprobe")
+    payload = json.dumps(
+        {"frames": [{"best_effort_timestamp": str(value)} for value in timestamps]}
+    ).encode()
+    monkeypatch.setattr(
+        ffprobe_module,
+        "run_bounded_command",
+        lambda *_args, **_kwargs: CommandResult(0, payload, "", (), 0.01),
+    )
+    assert (
+        ffprobe_module.has_constant_video_frame_timing(
+            media,
+            expected_frame_rate=Decimal("30"),
+            timebase="1/600",
+        )
+        is expected
+    )
 
 
 def test_audio_stream_selection_requires_explicit_choice_when_ambiguous() -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ PROBE_STDOUT_LIMIT = 8 * 1024 * 1024
 SHOW_ENTRIES = (
     "format=duration,start_time:"
     "stream=index,codec_type,codec_name,sample_rate,channels,width,height,"
-    "avg_frame_rate,r_frame_rate,time_base,start_time,duration"
+    "avg_frame_rate,r_frame_rate,nb_frames,time_base,start_time,duration"
 )
 
 
@@ -153,6 +154,9 @@ def _parse_probe(payload: dict[str, Any], media_path: Path) -> MediaProbeResult:
                     frame_rate=_frame_rate(
                         raw_stream.get("avg_frame_rate") or raw_stream.get("r_frame_rate")
                     ),
+                    real_frame_rate=_frame_rate(raw_stream.get("r_frame_rate")),
+                    average_frame_rate=_frame_rate(raw_stream.get("avg_frame_rate")),
+                    frame_count=_positive_int(raw_stream.get("nb_frames"), "video frame count"),
                     timebase=_optional_string(raw_stream.get("time_base")),
                     duration_us=_microseconds(duration)
                     if duration is not None and duration > 0
@@ -269,3 +273,75 @@ def probe_media(
     if not isinstance(payload, dict):
         raise InvalidMediaError("FFprobe returned an unsupported JSON structure.")
     return _parse_probe(payload, resolved_path)
+
+
+def has_constant_video_frame_timing(
+    media_path: Path,
+    *,
+    expected_frame_rate: Decimal | None,
+    timebase: str | None,
+    executable: str = "ffprobe",
+    timeout_seconds: float = 120,
+) -> bool:
+    """Verify every decoded video presentation timestamp has one constant step."""
+    if expected_frame_rate is None or timebase is None:
+        return False
+    try:
+        timebase_numerator, timebase_denominator = (
+            int(part) for part in timebase.split("/", maxsplit=1)
+        )
+        if timebase_numerator <= 0 or timebase_denominator <= 0:
+            return False
+        expected_step = (
+            Fraction(1, 1)
+            / Fraction(expected_frame_rate)
+            / Fraction(timebase_numerator, timebase_denominator)
+        )
+    except (ValueError, ZeroDivisionError):
+        return False
+    if expected_step.denominator != 1:
+        return False
+    resolved_path = media_path.expanduser().resolve(strict=True)
+    tool = resolve_executable(executable)
+    if tool is None:
+        raise FFprobeUnavailableError("FFprobe is not available at its configured location.")
+    arguments = [
+        tool,
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_frames",
+        "-show_entries",
+        "frame=best_effort_timestamp",
+        "-of",
+        "json",
+        str(resolved_path),
+    ]
+    try:
+        command = run_bounded_command(
+            arguments,
+            timeout_seconds=timeout_seconds,
+            capture_stdout=True,
+            stdout_limit=PROBE_STDOUT_LIMIT,
+        )
+    except (CommandTimeout, CommandOutputLimit):
+        return False
+    except OSError as exc:
+        raise FFprobeUnavailableError(
+            "FFprobe could not inspect video presentation timestamps."
+        ) from exc
+    if command.returncode != 0:
+        raise FFprobeExecutionError("FFprobe could not inspect video presentation timestamps.")
+    try:
+        payload = json.loads(command.stdout.decode("utf-8"))
+        frames = payload.get("frames")
+        if not isinstance(frames, list):
+            return False
+        timestamps = [int(frame["best_effort_timestamp"]) for frame in frames]
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return False
+    if len(timestamps) < 2:
+        return False
+    steps = [right - left for left, right in zip(timestamps, timestamps[1:], strict=False)]
+    return all(step == expected_step.numerator for step in steps)

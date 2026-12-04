@@ -66,6 +66,7 @@ class CutPlan(EditingModel):
     status: Literal["READY", "NO_CHANGES"]
     project_id: str
     project_name: str
+    project_path: Path | None = None
     project_fingerprint: str
     original_duration_us: int = Field(gt=0)
     expected_duration_us: int = Field(gt=0)

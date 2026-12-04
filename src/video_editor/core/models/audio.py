@@ -29,6 +29,10 @@ class VideoStream(AudioModel):
     width: int | None = Field(default=None, gt=0)
     height: int | None = Field(default=None, gt=0)
     frame_rate: Decimal | None = None
+    real_frame_rate: Decimal | None = None
+    average_frame_rate: Decimal | None = None
+    frame_count: int | None = Field(default=None, gt=0)
+    constant_frame_timing: bool | None = None
     timebase: str | None = None
     duration_us: int | None = Field(default=None, gt=0)
     start_time_us: int | None = None

@@ -147,3 +147,7 @@ class BackupError(VideoEditorError):
 
 class RecoveryRequiredError(VideoEditorError):
     """Raised when a partial edit could not be safely rolled back."""
+
+
+class ProjectEditInProgressError(VideoEditorError):
+    """Raised when another local operation holds the project's edit lock."""

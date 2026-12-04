@@ -55,22 +55,46 @@ functional video editing capabilities.
 Prioritize working end-to-end functionality over
 unnecessary architectural complexity.
 
-### Testing Policy
+### 2. Testing Policy
 
-- Automated tests are development tools only.
-- Never execute automated tests during normal
-  video editing operations.
-- End users must not be required to run tests.
-- AI agents consuming the MCP must not be required
-  to inspect or execute the test suite.
-- Test critical business rules and relevant
-  error scenarios during development.
-- Execute tests related to modified functionality.
-- Do not pursue arbitrary coverage targets at the
-  expense of functional delivery.
-- Keep development dependencies separate from
-  runtime dependencies.
+The user is responsible for validating implemented
+functionality.
 
+By default, the coding agent must NOT:
+
+- Create automated tests.
+- Update automated tests.
+- Execute automated tests.
+- Execute unit test suites.
+- Execute integration test suites.
+- Execute end-to-end test suites.
+- Execute regression test suites.
+- Generate coverage reports.
+- Pursue coverage targets.
+- Execute repetitive validation commands.
+- Perform graphical interface testing.
+
+Existing automated tests may remain in the
+repository.
+
+Automated tests shall only be created, modified
+or executed when explicitly requested by the user.
+
+Do not automatically execute:
+
+- pytest
+- pytest-cov
+- Ruff
+- Mypy
+- Other development quality tools
+
+These activities require an explicit request.
+
+Runtime input validation, compatibility checks,
+error handling and integrity safeguards remain
+part of the software implementation.
+
+Runtime safeguards are not automated tests.
 ### Runtime Policy
 
 - Keep runtime execution simple and efficient.

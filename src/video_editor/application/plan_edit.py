@@ -9,10 +9,11 @@ from uuid import UUID
 
 from video_editor.application.analyze_media import inspect_media
 from video_editor.application.inspect_project import inspect_project
+from video_editor.audio.ffprobe import has_constant_video_frame_timing
 from video_editor.core.config import Settings
 from video_editor.core.contracts import ProjectReader
 from video_editor.core.errors import InvalidCutPlanError, ProjectAccessError
-from video_editor.core.models.audio import SilenceAnalysisResult
+from video_editor.core.models.audio import MediaProbeResult, SilenceAnalysisResult
 from video_editor.core.models.editing import CutPlan, RemoveInterval
 from video_editor.core.models.project import ProjectSelector, ProjectSnapshot
 from video_editor.editing.cut_planner import (
@@ -22,6 +23,20 @@ from video_editor.editing.cut_planner import (
 )
 
 MAX_ANALYSIS_JSON_BYTES = 8 * 1024 * 1024
+
+
+def _probe_for_edit(path: Path, executable: str) -> MediaProbeResult:
+    probe = inspect_media(path, ffprobe_executable=executable)
+    if probe.video_streams:
+        stream = probe.video_streams[0]
+        constant = has_constant_video_frame_timing(
+            path,
+            expected_frame_rate=stream.average_frame_rate,
+            timebase=stream.timebase,
+            executable=executable,
+        )
+        probe.video_streams[0].constant_frame_timing = constant
+    return probe
 
 
 def _media_path(snapshot: ProjectSnapshot) -> Path:
@@ -45,7 +60,7 @@ def _build_plan(
 ) -> CutPlan:
     snapshot = inspect_project(reader, selector)
     path = _media_path(snapshot)
-    probe = inspect_media(path, ffprobe_executable=settings.tools.ffprobe.executable)
+    probe = _probe_for_edit(path, settings.tools.ffprobe.executable)
     return create_cut_plan(
         snapshot,
         intervals,
@@ -111,7 +126,7 @@ def plan_cuts_from_analysis(
         else padding_after_us,
     }
     path = _media_path(snapshot)
-    probe = inspect_media(path, ffprobe_executable=settings.tools.ffprobe.executable)
+    probe = _probe_for_edit(path, settings.tools.ffprobe.executable)
     return create_cut_plan(
         snapshot,
         intervals,

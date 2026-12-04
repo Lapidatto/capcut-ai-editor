@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import msvcrt
 import os
 import shutil
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from video_editor.audio.ffprobe import probe_media
+from video_editor.audio.ffprobe import has_constant_video_frame_timing, probe_media
 from video_editor.core.config import Settings
 from video_editor.core.errors import (
     CapCutProjectOpenError,
     CapCutStateUnknownError,
     InvalidCutPlanError,
     MediaStateChangedError,
+    ProjectEditInProgressError,
     ProjectIncompatibleError,
     ProjectStateChangedError,
     ProjectValidationError,
@@ -94,6 +99,32 @@ def _store(path: Path, data: bytes) -> None:
         os.fsync(stream.fileno())
 
 
+@contextmanager
+def _project_lock(workspace: Path, project_id: str) -> Iterator[None]:
+    """Acquire a process-owned Windows byte-range lock; the OS releases it on exit."""
+    lock_dir = workspace / "locks" / "capcut"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(project_id.encode("utf-8")).hexdigest()
+    lock_path = lock_dir / f"{key}.lock"
+    with lock_path.open("a+b") as stream:
+        stream.seek(0, os.SEEK_END)
+        if stream.tell() == 0:
+            stream.write(b"\0")
+            stream.flush()
+        stream.seek(0)
+        try:
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as exc:
+            raise ProjectEditInProgressError(
+                "Another edit or recovery operation is using this project."
+            ) from exc
+        try:
+            yield
+        finally:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def _process_is_closed() -> None:
     state, names = capcut_process_state()
     if state == "OPEN":
@@ -102,6 +133,21 @@ def _process_is_closed() -> None:
         raise CapCutStateUnknownError(
             "The CapCut process state could not be established; project writes are blocked."
         )
+
+
+def _assert_workspace_separate(workspace: Path, project_path: Path, media_path: Path) -> None:
+    workspace_root = workspace.resolve(strict=False)
+    project_root = project_path.resolve(strict=True)
+    media_file = media_path.resolve(strict=True)
+    for candidate in (
+        workspace_root / "transactions" / "capcut",
+        workspace_root / "backups" / "capcut",
+    ):
+        resolved = candidate.resolve(strict=False)
+        if resolved.is_relative_to(project_root):
+            raise ProjectWriteError("Backup or transaction storage overlaps the project folder.")
+        if resolved == media_file:
+            raise ProjectWriteError("Backup or transaction storage overlaps source media.")
 
 
 def _assert_validated_build(settings: Settings) -> str:
@@ -303,10 +349,10 @@ class CapCutProjectWriter:
         self.settings = settings
         self.workspace = settings.workspace.directory.expanduser().resolve(strict=False)
 
-    def _recover_pending(self, project_id: str, project_path: Path) -> bool:
+    def _find_pending(self, project_id: str, project_path: Path) -> Path | None:
         root = self.workspace / "transactions" / "capcut" / project_id
         if not root.is_dir():
-            return False
+            return None
         for journal_path in root.glob("*/transaction.json"):
             journal = _read_json(journal_path)
             if journal.get("status") in TERMINAL_JOURNAL_STATES:
@@ -315,9 +361,8 @@ class CapCutProjectWriter:
                 strict=False
             ) != project_path.resolve(strict=True):
                 continue
-            self._rollback(journal, journal_path)
-            return True
-        return False
+            return journal_path
+        return None
 
     def _rollback(self, journal: dict[str, Any], journal_path: Path) -> None:
         _process_is_closed()
@@ -383,23 +428,28 @@ class CapCutProjectWriter:
         ProjectSnapshot,
         dict[str, Path],
         dict[str, dict[str, Any]],
+        dict[str, str],
     ]:
         build = _assert_validated_build(self.settings)
         _process_is_closed()
-        reference = self.reader.resolve_project(ProjectSelector(project_id=plan.project_id))
+        reference = self.reader.resolve_project(
+            ProjectSelector(
+                project_path=plan.project_path if plan.project_path is not None else None,
+                project_id=plan.project_id if plan.project_path is None else None,
+            )
+        )
         if reference.project_name != plan.project_name:
             raise ProjectStateChangedError("Project identity no longer matches this plan.")
-        if self._recover_pending(plan.project_id, reference.project_path):
-            raise RecoveryRequiredError(
-                "An interrupted operation was rolled back; create a fresh plan."
-            )
         snapshot = self.reader.inspect_project(reference)
         if snapshot.project_fingerprint != plan.project_fingerprint:
             raise ProjectStateChangedError("The project changed after this CutPlan was created.")
         files, nested_key = _project_files(self.reader, reference)
+        source_hashes = {key: sha256_file(path) for key, path in files.items()}
         root = self.reader._read_json(files[CONTENT_FILE])
         nested = self.reader._read_json(files[nested_key])
         metadata = self.reader._read_json(files[META_FILE])
+        if {key: sha256_file(path) for key, path in files.items()} != source_hashes:
+            raise ProjectStateChangedError("Project files changed while they were being read.")
         if mirror_signature(root) != mirror_signature(nested):
             raise ProjectIncompatibleError("CapCut timeline mirrors disagree before writing.")
         _validate_project_features(snapshot, root)
@@ -407,12 +457,23 @@ class CapCutProjectWriter:
         if len(assets) != 1 or assets[0].file_path is None or not assets[0].exists:
             raise ProjectIncompatibleError("Writer requires one existing local video asset.")
         current_identity = media_identity(assets[0].file_path)
+        _assert_workspace_separate(
+            self.workspace, reference.project_path, current_identity.canonical_path
+        )
         if current_identity != plan.media_identity:
             raise MediaStateChangedError("The source media identity changed after planning.")
         probe = probe_media(
             assets[0].file_path,
             executable=self.settings.tools.ffprobe.executable,
         )
+        if probe.video_streams:
+            stream = probe.video_streams[0]
+            probe.video_streams[0].constant_frame_timing = has_constant_video_frame_timing(
+                assets[0].file_path,
+                expected_frame_rate=stream.average_frame_rate,
+                timebase=stream.timebase,
+                executable=self.settings.tools.ffprobe.executable,
+            )
         rebuilt = create_cut_plan(
             snapshot,
             list(plan.remove_intervals),
@@ -444,7 +505,7 @@ class CapCutProjectWriter:
         root_out = outputs[CONTENT_FILE]
         nested_out = outputs[nested_key]
         _validate_staged(root_out, nested_out, metadata_out, plan, reference.project_path)
-        return build, reference, snapshot, files, outputs
+        return build, reference, snapshot, files, outputs, source_hashes
 
     def apply(self, plan: CutPlan, *, dry_run: bool = False) -> EditOperationResult:
         if plan.status == "NO_CHANGES":
@@ -463,7 +524,29 @@ class CapCutProjectWriter:
                 project_changed=False,
                 warnings=plan.warnings,
             )
-        build, reference, snapshot, files, outputs = self._prepare(plan)
+        with _project_lock(self.workspace, plan.project_id):
+            return self._apply_locked(plan, dry_run=dry_run)
+
+    def _apply_locked(self, plan: CutPlan, *, dry_run: bool) -> EditOperationResult:
+        _process_is_closed()
+        reference = self.reader.resolve_project(
+            ProjectSelector(
+                project_path=plan.project_path if plan.project_path is not None else None,
+                project_id=plan.project_id if plan.project_path is None else None,
+            )
+        )
+        pending = self._find_pending(plan.project_id, reference.project_path)
+        if pending is not None:
+            if dry_run:
+                raise RecoveryRequiredError(
+                    "Interrupted operation detected; dry-run made no changes. "
+                    "Apply to recover first."
+                )
+            self._rollback(_read_json(pending), pending)
+            raise RecoveryRequiredError(
+                "Interrupted operation was recovered; create a fresh plan before editing."
+            )
+        build, reference, snapshot, files, outputs, original_hashes = self._prepare(plan)
         if dry_run:
             return EditOperationResult(
                 status="DRY_RUN",
@@ -487,7 +570,6 @@ class CapCutProjectWriter:
         )
         staged_root = transaction / "staged"
         journal_path = transaction / "transaction.json"
-        original_hashes = {key: sha256_file(path) for key, path in files.items()}
         staged_paths: dict[str, Path] = {}
         for relative, value in outputs.items():
             destination = staged_root / relative
@@ -508,6 +590,8 @@ class CapCutProjectWriter:
             project_id=plan.project_id,
             operation_id=operation_id,
         )
+        if not backup_root.resolve(strict=True).is_relative_to(self.workspace.resolve(strict=True)):
+            raise ProjectWriteError("The verified backup path escaped the configured workspace.")
         backup_manifest = {
             "operation_id": str(operation_id),
             "project_id": plan.project_id,

@@ -543,7 +543,8 @@ def run_doctor(
         "capcut_compatibility": CheckResult(
             status="NOT_VERIFIED",
             message=(
-                "Production writing and live editing are not verified; "
+                "The disposable writer opened in CapCut; playback, save/reopen, and "
+                "live editing remain unverified. "
                 "read-only capabilities are reported separately."
             ),
         ),
@@ -570,8 +571,8 @@ def run_doctor(
         "capcut_offline_writer": CheckResult(
             status="NOT_VERIFIED",
             message=(
-                "The offline writer is implemented, but editor opening and playback "
-                "validation is pending."
+                "The disposable project opened in CapCut; playback and persistence "
+                "validation are pending."
             ),
         ),
         "logging": logging_result,

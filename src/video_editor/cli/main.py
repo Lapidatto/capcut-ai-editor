@@ -57,6 +57,7 @@ from video_editor.core.errors import (
     MediaNotFoundError,
     MediaStateChangedError,
     ProjectAccessError,
+    ProjectEditInProgressError,
     ProjectIncompatibleError,
     ProjectIntegrityError,
     ProjectNotFoundError,
@@ -520,6 +521,14 @@ def _edit_error(exc: Exception, json_output: bool, *, operation: str = "apply_cu
             False,
             False,
         ),
+        ProjectEditInProgressError: (
+            "PROJECT_EDIT_IN_PROGRESS",
+            "Another edit or recovery operation is using this project.",
+            "BLOCKED",
+            False,
+            False,
+            False,
+        ),
         ProjectStateChangedError: (
             "PROJECT_STATE_CHANGED",
             "The project changed after planning.",
@@ -755,7 +764,15 @@ def apply_cuts_command(
         )
         reader = _project_reader(config_path, capcut_projects_dir, "apply-cuts")
         reference = reader.resolve_project(selector)
-        if reference.project_id != plan.project_id or reference.project_name != plan.project_name:
+        if (
+            reference.project_id != plan.project_id
+            or reference.project_name != plan.project_name
+            or (
+                plan.project_path is not None
+                and reference.project_path.resolve(strict=True)
+                != plan.project_path.resolve(strict=True)
+            )
+        ):
             raise ProjectStateChangedError("The selected project does not match this CutPlan.")
         writer = CapCutProjectWriter(reader, settings)
         result = apply_cut_plan(writer, plan, dry_run=dry_run)
