@@ -63,9 +63,22 @@ def capability_report(
                 constraints=["Recognition does not imply that every CapCut project is supported."],
             ),
             CapabilityResult(
+                capability_name="probe_media",
+                status="AVAILABLE",
+                reason="Local, read-only media inspection via FFprobe is implemented.",
+                constraints=["Requires a configured, operational FFprobe executable."],
+            ),
+            CapabilityResult(
                 capability_name="detect_silence",
-                status="NOT_IMPLEMENTED",
-                reason="Audio analysis belongs to a later task.",
+                status="AVAILABLE",
+                reason="Local, read-only silence detection via FFmpeg is implemented.",
+                constraints=["Requires a configured, operational FFmpeg executable."],
+            ),
+            CapabilityResult(
+                capability_name="analyze_project_silence",
+                status="AVAILABLE",
+                reason="Read-only silence mapping to supported project segments is implemented.",
+                constraints=["Only validated single-video-track, 1x projects are supported."],
             ),
             CapabilityResult(
                 capability_name="remove_intervals",

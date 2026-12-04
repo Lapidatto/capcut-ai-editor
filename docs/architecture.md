@@ -13,7 +13,7 @@ AI Video Editor is a single local-first engine for reusable video editing automa
 
 ## Module Boundaries
 
-`core/` owns configuration, shared types, and errors. `application/` orchestrates use cases. `capabilities/` will expose reusable operations. `audio/`, `video/`, `editing/`, and `timeline/` will hold technical domain behavior as it is implemented. `integrations/` contains external adapters. `services/` holds cross-cutting functions. `cli/` is only an interface.
+`core/` owns configuration, shared types, and errors. `application/` orchestrates use cases. `audio/` contains editor-independent FFprobe and FFmpeg processing. `integrations/` contains external adapters such as the read-only CapCut project reader. `services/` holds cross-cutting functions. `cli/` is only an interface.
 
 Only modules required by working bootstrap features are present; planned directories are not populated with empty placeholders. Tests are grouped by unit, integration, contract, and end-to-end scope.
 
@@ -27,7 +27,7 @@ Add capabilities to this project and expose them through application use cases. 
 
 ## Current State and Limits
 
-Implemented: layered configuration loading, structured logging, environment diagnostics, generic project/timeline/media snapshot contracts, and a read-only CapCut Desktop adapter for one locally observed schema. Project listing, exact selection, mirrored JSON inspection, normalization, deterministic fingerprinting, and capability reporting are available through application use cases and CLI commands. Production project writing and timeline mutation are not implemented. A separate one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252; it does not establish production write compatibility. Live editing remains `NOT_VERIFIED`.
+Implemented: layered configuration loading, structured logging, environment diagnostics, generic project/timeline/media snapshot contracts, and a read-only CapCut Desktop adapter for one locally observed schema. Project listing, exact selection, mirrored JSON inspection, normalization, deterministic fingerprinting, and capability reporting are available through application use cases and CLI commands. TASK-003 adds reusable FFprobe media inspection, FFmpeg silence detection, and mapping from source-time intervals to supported 1x timeline segments. These operations do not modify media or projects and do not use an LLM. Production project writing and timeline mutation are not implemented. A separate one-off offline cut POC succeeded on a duplicate in CapCut 9.9.0.4252; it does not establish production write compatibility. Live editing remains `NOT_VERIFIED`.
 
 ## Planned Capabilities
 
