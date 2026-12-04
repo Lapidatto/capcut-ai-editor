@@ -23,4 +23,4 @@ CapCut's Duplicate command created an isolated `AI_EDITOR_TEST_001-copy`. Pre-cu
 
 ## Constraints and Adaptation
 
-No source project or personal media was changed. Local configuration, tools, synthetic media, and logs remain ignored. TASK-002 integration tests use sanitized fixtures; real CapCut open/restore validation is limited to the authorized disposable duplicate described above.
+No source project or personal media was changed. Local configuration, tools, synthetic media, and logs remain ignored. TASK-002 code tests use sanitized fixtures; read-only CLI validation used the existing restored and edited disposable copies from the POC, without repeating the cut or restore procedure.

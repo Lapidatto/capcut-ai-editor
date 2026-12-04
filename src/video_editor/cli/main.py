@@ -26,7 +26,16 @@ from video_editor.application.inspect_project import (
 from video_editor.application.list_projects import list_projects
 from video_editor.core import config as config_module
 from video_editor.core.config import SettingsOverrides, load_settings
-from video_editor.core.errors import VideoEditorError
+from video_editor.core.errors import (
+    AmbiguousProjectError,
+    ConfigurationError,
+    InvalidProjectReferenceError,
+    ProjectAccessError,
+    ProjectIntegrityError,
+    ProjectNotFoundError,
+    UnsupportedSchemaError,
+    VideoEditorError,
+)
 from video_editor.core.models.project import ProjectReference, ProjectSelector, ProjectSnapshot
 from video_editor.integrations.capcut.reader import CapCutProjectReader
 from video_editor.services.logging import configure_logging
@@ -181,15 +190,70 @@ def _project_reader(
 
 
 def _emit_project_error(exc: Exception, json_output: bool) -> NoReturn:
+    error_map: dict[type[Exception], tuple[str, str]] = {
+        ConfigurationError: (
+            "CONFIGURATION_INVALID",
+            "The active application configuration is invalid.",
+        ),
+        ProjectNotFoundError: (
+            "PROJECT_NOT_FOUND",
+            "The requested CapCut project was not found.",
+        ),
+        AmbiguousProjectError: (
+            "PROJECT_AMBIGUOUS",
+            "More than one project matches; select it using its unique ID or path.",
+        ),
+        ProjectAccessError: (
+            "PROJECT_ACCESS_DENIED",
+            "Project files could not be read safely.",
+        ),
+        UnsupportedSchemaError: (
+            "PROJECT_SCHEMA_UNSUPPORTED",
+            "This CapCut project format is not supported by the reader.",
+        ),
+        ProjectIntegrityError: (
+            "PROJECT_STATE_INCONSISTENT",
+            "Project metadata and timeline files are inconsistent.",
+        ),
+        InvalidProjectReferenceError: (
+            "INVALID_PROJECT_REFERENCE",
+            "The project path is invalid or outside the configured project directory.",
+        ),
+        ValueError: (
+            "INVALID_PROJECT_REFERENCE",
+            "Select exactly one project using its name, ID, or authorized path.",
+        ),
+    }
+    operation_id = str(uuid4())
+    error_code, message = (
+        "PROJECT_OPERATION_FAILED",
+        "The project operation could not be completed.",
+    )
+    for error_type, error_details in error_map.items():
+        if isinstance(exc, error_type):
+            error_code, message = error_details
+            break
+    logging.getLogger("video_editor.cli").error(
+        "operation_id=%s status=failed error_code=%s error_type=%s detail=%s",
+        operation_id,
+        error_code,
+        type(exc).__name__,
+        str(exc),
+    )
     if json_output:
         typer.echo(
             json.dumps(
-                {"error": {"type": type(exc).__name__, "message": str(exc)}},
+                {
+                    "status": "error",
+                    "error_code": error_code,
+                    "message": message,
+                    "operation_id": operation_id,
+                },
                 ensure_ascii=False,
             )
         )
     else:
-        stderr_console.print(f"[red]Project operation failed:[/red] {exc}")
+        stderr_console.print(f"[red]{error_code}:[/red] {message} operation_id={operation_id}")
     raise typer.Exit(code=2) from exc
 
 

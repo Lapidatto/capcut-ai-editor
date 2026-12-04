@@ -45,3 +45,80 @@ AI Video Editor is an extensible video editing automation engine, not a dedicate
 ## Completion Report
 
 Report created and modified files, implemented behavior, decisions, commands, test and quality results, limitations, blockers, and recommended next work.
+
+
+## Development Philosophy
+
+The primary objective of this project is to deliver
+functional video editing capabilities.
+
+Prioritize working end-to-end functionality over
+unnecessary architectural complexity.
+
+### Testing Policy
+
+- Automated tests are development tools only.
+- Never execute automated tests during normal
+  video editing operations.
+- End users must not be required to run tests.
+- AI agents consuming the MCP must not be required
+  to inspect or execute the test suite.
+- Test critical business rules and relevant
+  error scenarios during development.
+- Execute tests related to modified functionality.
+- Do not pursue arbitrary coverage targets at the
+  expense of functional delivery.
+- Keep development dependencies separate from
+  runtime dependencies.
+
+### Runtime Policy
+
+- Keep runtime execution simple and efficient.
+- Execute deterministic operations locally.
+- Do not require an LLM for media processing,
+  silence detection or timeline manipulation.
+- Return compact, structured execution results.
+- Avoid unnecessary AI calls.
+- Do not load development documentation or tests
+  during normal tool execution.
+
+### Error Handling
+
+- Report errors using clear messages and error codes.
+- Maintain local operational logs.
+- Provide actionable information when an
+  operation fails.
+- Do not expose unnecessary implementation details
+  to end users.
+- Never report success when an operation failed.
+
+### Safety Policy
+
+- Preserve original media files.
+- Create a minimal project-state backup before
+  modifying an existing project.
+- Provide basic recovery when an editing
+  operation fails.
+- Do not implement advanced backup management
+  until a real requirement exists.
+- Never write unsupported project formats.
+- Never modify open CapCut project files directly.
+
+### Architecture Policy
+
+- Maintain a single extensible video editing engine.
+- Implement reusable technical capabilities.
+- Keep skills separate from execution logic.
+- Avoid premature abstractions.
+- Add infrastructure only when required by
+  implemented functionality.
+- Prioritize the simplest reliable implementation.
+
+### Delivery Priority
+
+1. Functional behavior.
+2. Essential safety.
+3. Correct error handling.
+4. Maintainability.
+5. Performance.
+6. Additional infrastructure when necessary.
