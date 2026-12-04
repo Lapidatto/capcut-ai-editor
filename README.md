@@ -15,10 +15,15 @@ The Python engine owns deterministic media operations, validation, project handl
 - `doctor --json`: emit structured diagnostic output.
 - `projects` and `inspect --json`: discover and read projects supported by the observed CapCut schema.
 - `capabilities --json`: report read support and unavailable editing operations.
+- `probe-media --media <file> --json`: inspect local streams and timestamps with FFprobe.
+- `analyze-silence --media <file> --profile balanced --json`: detect silence using FFmpeg.
+- `analyze-silence --project <name> --json`: map media silence intervals onto supported 1x timeline segments.
+
+Silence profiles are deterministic amplitude thresholds, not editorial judgments. Results include raw source intervals; configured padding is reported but does not change those intervals. Both commands are read-only. Silence removal, project writes, live editing, and MCP are not implemented.
 
 ## Planned Capabilities
 
-Audio and speech analysis, silence detection, segment and timeline editing, captions, visual edits, effects, transitions, multitrack work, and export. These are not implemented yet.
+Speech analysis, segment and timeline editing, captions, visual edits, effects, transitions, multitrack work, and export. These are not implemented yet.
 
 ## Requirements
 
@@ -55,8 +60,8 @@ uv run video-editor doctor
 uv run video-editor doctor --json
 ```
 
-The CLI also provides read-only `projects`, `inspect`, `snapshot`, and
-`capabilities` commands for the locally observed CapCut schema. See the
+The CLI also provides read-only `projects`, `inspect`, `snapshot`,
+`capabilities`, `probe-media`, and `analyze-silence` commands. See the
 [project snapshot contract](docs/contracts/project-snapshot.md) and
 [schema observations](docs/research/capcut-project-schema.md). TASK-002 does
 not write CapCut projects; live editing compatibility remains unverified.
@@ -81,4 +86,4 @@ The local configuration may identify the installed CapCut version. This is a use
 
 ## Project Status
 
-Bootstrap hardening and the read-only TASK-002 project reader are implemented. Media analysis itself, production project writing, timeline mutation, and live editing are not implemented. A narrow offline cut proof succeeded on a duplicate in CapCut 9.9.0.4252; it is separate from the read-only product adapter. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
+Bootstrap hardening, the read-only TASK-002 project reader, and read-only TASK-003 media inspection and silence analysis are implemented. Production project writing, timeline mutation, and live editing are not implemented. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [TASK-003 report](docs/tasks/TASK-003-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).

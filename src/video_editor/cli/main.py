@@ -6,6 +6,7 @@ import json
 import logging
 import sys
 from collections.abc import Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Annotated, NoReturn
 from uuid import uuid4
@@ -15,6 +16,8 @@ from rich.console import Console
 from rich.table import Table
 
 from video_editor import __version__
+from video_editor.application.analyze_media import inspect_media
+from video_editor.application.analyze_silence import analyze_media_silence, analyze_project_silence
 from video_editor.application.doctor import DiagnosticReport, run_doctor
 from video_editor.application.inspect_project import (
     get_project_capabilities,
@@ -24,15 +27,31 @@ from video_editor.application.inspect_project import (
     inspect_project as inspect_project_use_case,
 )
 from video_editor.application.list_projects import list_projects
+from video_editor.audio.silence_detector import build_detection_config
 from video_editor.core import config as config_module
 from video_editor.core.config import SettingsOverrides, load_settings
 from video_editor.core.errors import (
+    AmbiguousAudioStreamError,
     AmbiguousProjectError,
+    AudioAnalysisTimeoutError,
     ConfigurationError,
+    FFmpegExecutionError,
+    FFmpegUnavailableError,
+    FFprobeExecutionError,
+    FFprobeUnavailableError,
+    InvalidAudioStreamError,
+    InvalidMediaError,
     InvalidProjectReferenceError,
+    InvalidSilenceProfileError,
+    InvalidTemporalRangeError,
+    MediaAudioNotFoundError,
+    MediaNotFoundError,
     ProjectAccessError,
+    ProjectIncompatibleError,
     ProjectIntegrityError,
     ProjectNotFoundError,
+    UnsupportedAudioTimestampError,
+    UnsupportedPlaybackSpeedError,
     UnsupportedSchemaError,
     VideoEditorError,
 )
@@ -283,6 +302,170 @@ def _render_projects(projects: Sequence[ProjectReference]) -> None:
             "yes" if project.discovery_status == "AVAILABLE" else "no",
         )
     Console().print(table)
+
+
+def _audio_error(exc: Exception, json_output: bool) -> NoReturn:
+    mapping: dict[type[Exception], tuple[str, str]] = {
+        MediaNotFoundError: ("MEDIA_NOT_FOUND", "The media file could not be found."),
+        InvalidMediaError: ("MEDIA_INVALID", "The media file could not be inspected."),
+        MediaAudioNotFoundError: ("MEDIA_AUDIO_NOT_FOUND", "No usable audio stream was found."),
+        AmbiguousAudioStreamError: ("AUDIO_STREAM_AMBIGUOUS", "Select an audio stream by index."),
+        InvalidAudioStreamError: ("AUDIO_STREAM_INVALID", "The requested audio stream is invalid."),
+        FFmpegUnavailableError: ("FFMPEG_NOT_AVAILABLE", "FFmpeg is unavailable."),
+        FFprobeUnavailableError: ("FFPROBE_NOT_AVAILABLE", "FFprobe is unavailable."),
+        FFmpegExecutionError: ("FFMPEG_EXECUTION_FAILED", "FFmpeg could not analyze this media."),
+        FFprobeExecutionError: (
+            "FFPROBE_EXECUTION_FAILED",
+            "FFprobe could not inspect this media.",
+        ),
+        AudioAnalysisTimeoutError: (
+            "AUDIO_ANALYSIS_TIMEOUT",
+            "Audio analysis exceeded its timeout.",
+        ),
+        ProjectIncompatibleError: (
+            "PROJECT_INCOMPATIBLE",
+            "The project is outside supported analysis limits.",
+        ),
+        InvalidTemporalRangeError: (
+            "INVALID_TEMPORAL_RANGE",
+            "Media or timeline timing is inconsistent.",
+        ),
+        UnsupportedPlaybackSpeedError: (
+            "UNSUPPORTED_PLAYBACK_SPEED",
+            "Only verified 1x segments are supported.",
+        ),
+        UnsupportedAudioTimestampError: (
+            "AUDIO_TIMESTAMP_UNSUPPORTED",
+            "Audio timestamps cannot be mapped safely.",
+        ),
+        InvalidSilenceProfileError: (
+            "INVALID_PROFILE",
+            "The silence profile settings are invalid.",
+        ),
+        InvalidProjectReferenceError: (
+            "PROJECT_SELECTOR_INVALID",
+            "Select one valid CapCut project.",
+        ),
+        ValueError: ("INVALID_INPUT", "The provided analysis options are invalid."),
+        ConfigurationError: ("CONFIGURATION_INVALID", "The active configuration is invalid."),
+    }
+    code, message = "AUDIO_ANALYSIS_FAILED", "Audio analysis could not be completed."
+    for error_type, details in mapping.items():
+        if isinstance(exc, error_type):
+            code, message = details
+            break
+    operation_id = str(uuid4())
+    logging.getLogger("video_editor.cli").error(
+        "operation_id=%s status=failed error_code=%s error_type=%s detail=%s",
+        operation_id,
+        code,
+        type(exc).__name__,
+        str(exc),
+    )
+    payload = {
+        "status": "error",
+        "error_code": code,
+        "message": message,
+        "operation_id": operation_id,
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, ensure_ascii=False))
+    else:
+        stderr_console.print(f"[red]{code}:[/red] {message} operation_id={operation_id}")
+    raise typer.Exit(code=2) from exc
+
+
+def _seconds_to_microseconds(value: Decimal) -> int:
+    return int((value * Decimal(1_000_000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+@app.command("probe-media")
+def probe_media_command(
+    media: Annotated[Path, typer.Option("--media", help="Local media file to inspect.")],
+    json_output: Annotated[bool, typer.Option("--json", help="Emit JSON to stdout.")] = False,
+    timeout: Annotated[float, typer.Option("--timeout", min=0.1, max=600)] = 60,
+    ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+) -> None:
+    """Inspect local media metadata and streams without modifying the file."""
+    try:
+        settings = load_settings(config_path, SettingsOverrides(ffprobe=ffprobe))
+        configure_logging(settings.logging.level, settings.logging.directory)
+        result = inspect_media(
+            media, ffprobe_executable=settings.tools.ffprobe.executable, timeout_seconds=timeout
+        )
+    except (VideoEditorError, ValueError) as exc:
+        _audio_error(exc, json_output)
+    typer.echo(result.model_dump_json(indent=2)) if json_output else Console().print_json(
+        result.model_dump_json(indent=2)
+    )
+
+
+@app.command("analyze-silence")
+def analyze_silence_command(
+    media: Annotated[Path | None, typer.Option("--media")] = None,
+    project: Annotated[str | None, typer.Option("--project")] = None,
+    project_id: Annotated[str | None, typer.Option("--project-id")] = None,
+    project_path: Annotated[Path | None, typer.Option("--project-path")] = None,
+    profile: Annotated[str, typer.Option("--profile")] = "balanced",
+    threshold: Annotated[Decimal | None, typer.Option("--threshold")] = None,
+    min_silence: Annotated[Decimal | None, typer.Option("--min-silence")] = None,
+    padding_before: Annotated[Decimal, typer.Option("--padding-before")] = Decimal(0),
+    padding_after: Annotated[Decimal, typer.Option("--padding-after")] = Decimal(0),
+    audio_stream_index: Annotated[int | None, typer.Option("--audio-stream-index")] = None,
+    timeout: Annotated[float, typer.Option("--timeout", min=0.1, max=3600)] = 3600,
+    ffmpeg: Annotated[str | None, typer.Option("--ffmpeg")] = None,
+    ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    capcut_projects_dir: Annotated[Path | None, typer.Option("--capcut-projects-dir")] = None,
+) -> None:
+    """Detect silence in local media or map it onto one supported CapCut project."""
+    try:
+        has_selector = any(value is not None for value in (project, project_id, project_path))
+        if (media is None) == (not has_selector):
+            raise ValueError("Provide exactly one media file or project selector.")
+        settings = load_settings(
+            config_path,
+            SettingsOverrides(
+                ffmpeg=ffmpeg, ffprobe=ffprobe, capcut_projects_directory=capcut_projects_dir
+            ),
+        )
+        configure_logging(settings.logging.level, settings.logging.directory)
+        config = build_detection_config(
+            profile=profile,
+            threshold_db=threshold,
+            min_silence_us=(
+                _seconds_to_microseconds(min_silence) if min_silence is not None else None
+            ),
+            padding_before_us=_seconds_to_microseconds(padding_before),
+            padding_after_us=_seconds_to_microseconds(padding_after),
+        )
+        if media is not None:
+            result = analyze_media_silence(
+                media,
+                ffmpeg_executable=settings.tools.ffmpeg.executable,
+                ffprobe_executable=settings.tools.ffprobe.executable,
+                timeout_seconds=timeout,
+                audio_stream_index=audio_stream_index,
+                configuration=config,
+            )
+        else:
+            reader = _project_reader(config_path, capcut_projects_dir, "analyze-silence")
+            result = analyze_project_silence(
+                reader,
+                _selector(project, project_id, project_path),
+                ffmpeg_executable=settings.tools.ffmpeg.executable,
+                ffprobe_executable=settings.tools.ffprobe.executable,
+                timeout_seconds=timeout,
+                audio_stream_index=audio_stream_index,
+                configuration=config,
+            )
+    except (VideoEditorError, ValueError) as exc:
+        _audio_error(exc, json_output)
+    typer.echo(result.model_dump_json(indent=2)) if json_output else Console().print_json(
+        result.model_dump_json(indent=2)
+    )
 
 
 @app.command("projects")

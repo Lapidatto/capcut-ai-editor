@@ -33,3 +33,22 @@ __all__ = [
     "TimelineSnapshot",
     "TimelineTrack",
 ]
+from video_editor.core.models.audio import (
+    AudioStream,
+    MediaProbeResult,
+    SilenceAnalysisResult,
+    SilenceDetectionConfig,
+    SilenceInterval,
+    TimelineSilenceInterval,
+    VideoStream,
+)
+
+__all__ = [
+    "AudioStream",
+    "MediaProbeResult",
+    "SilenceAnalysisResult",
+    "SilenceDetectionConfig",
+    "SilenceInterval",
+    "TimelineSilenceInterval",
+    "VideoStream",
+]
