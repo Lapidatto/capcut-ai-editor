@@ -13,6 +13,8 @@ The Python engine owns deterministic media operations, validation, project handl
 - `version`: show the package version.
 - `doctor`: inspect the operating system, external tools, CapCut installation, workspace, and project-directory access without writing to projects.
 - `doctor --json`: emit structured diagnostic output.
+- `projects` and `inspect --json`: discover and read projects supported by the observed CapCut schema.
+- `capabilities --json`: report read support and unavailable editing operations.
 
 ## Planned Capabilities
 
@@ -65,7 +67,7 @@ Tests are divided by unit, integration, contract, and end-to-end markers. The in
 
 ## CapCut Compatibility
 
-Status: `NOT_VERIFIED`. No safe live or offline project-writing integration has been validated. Diagnostics are read-only. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
+Read-only inspection is validated for the observed schema against disposable local projects. Production writing is `NOT_IMPLEMENTED`; live editing is `NOT_VERIFIED`. The separate offline cut POC does not establish product writing compatibility. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
 
 ## Security
 

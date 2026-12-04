@@ -1,542 +1,400 @@
 
 # TASK-002 — CapCut Project Integration
 
-## 1. Identification
+## 1. Identificação
 
-- Project: AI Video Editor
-- Task ID: TASK-002
-- Type: Feature / Integration Foundation
-- Priority: P0
-- Previous tasks: TASK-001 and TASK-001.1
-- Platform: Windows
-- Editor: CapCut Desktop
-- Reference repository:
+- Projeto: AI Video Editor
+- Task: TASK-002
+- Tipo: Feature Development
+- Prioridade: P0
+- Plataforma: Windows
+- Editor inicial: CapCut Desktop
+- Repositório:
   https://github.com/Lapidatto/capcut-ai-editor
-- Reference branch: main
-- Audited baseline: 85bf08e748757067f5d0574fe206c9bfed67ce1d
+- Dependências: TASK-001 e TASK-001.1
 
 ---
 
-## 2. Context
+## 2. Contexto
 
-The AI Video Editor is a generic, extensible,
-local video editing automation engine.
+O AI Video Editor é um motor local e extensível
+de automação de edição de vídeos.
 
-It is not a dedicated silence-removal application.
+A remoção automática de silêncios será sua primeira
+funcionalidade completa, mas não representa uma
+limitação do propósito geral do projeto.
 
-Silence removal will be its first complete
-editing workflow.
+O projeto deverá disponibilizar capacidades técnicas
+reutilizáveis por diferentes agentes e skills.
 
-Future AI skills will consume reusable technical
-capabilities provided by this single software
-project.
+As skills serão responsáveis por orientar o agente
+sobre quais capacidades utilizar, em qual sequência
+e com quais parâmetros.
 
-The engine will be responsible for deterministic
-operations, project handling, validation,
-integrations and safety.
+O código será responsável pela execução, validação,
+processamento, segurança e tratamento de erros.
 
-Skills will guide agents in selecting and
-combining these capabilities.
+A TASK-001 estabeleceu a estrutura inicial.
 
-TASK-001 established the project foundation.
+A TASK-001.1 corrigiu problemas da fundação e comprovou
+a possibilidade de editar programaticamente um projeto
+descartável do CapCut Desktop.
 
-TASK-001.1 improved diagnostics, configuration,
-logging, tests and environment readiness.
+A prova de conceito foi realizada com sucesso em um
+projeto simples, utilizando edição offline.
 
-A narrow offline CapCut proof of concept
-was successfully executed.
-
-The proof of concept demonstrated that a
-disposable CapCut-native duplicate could
-be modified programmatically while the
-editor was closed.
-
-The modified project was successfully opened,
-played, saved, closed and reopened.
-
-However, the experimental script is not
-a reusable production integration.
-
-TASK-002 shall transform the knowledge acquired
-during the experiment into a reusable,
-read-only project integration layer.
+Agora precisamos transformar o conhecimento adquirido
+nessa prova de conceito em uma integração reutilizável.
 
 ---
 
-## 3. Mandatory reference documents
+## 3. Diretrizes obrigatórias
 
-Before implementing, read:
+Antes de iniciar, ler o AGENTS.md local.
+
+As diretrizes atualizadas do AGENTS.md deverão
+orientar toda esta implementação.
+
+Priorizar:
+
+- Entrega funcional.
+- Simplicidade.
+- Reutilização de código.
+- Processamento local.
+- Baixo consumo de tokens.
+- Tratamento claro de erros.
+- Segurança essencial.
+- Arquitetura extensível.
+
+Não introduzir complexidade desnecessária.
+
+Não criar componentes antecipadamente para
+funcionalidades que ainda não existem.
+
+Não reconstruir componentes que já funcionam.
+
+Os testes automatizados são exclusivamente ferramentas
+de desenvolvimento e não deverão ser executados
+durante a utilização normal do software.
+
+---
+
+## 4. Documentos de referência
+
+Consultar:
 
 - AGENTS.md
 - README.md
-- pyproject.toml
 - docs/architecture.md
-- docs/development.md
 - docs/compatibility.md
-- docs/tasks/TASK-001-PROJECT-BOOTSTRAP.md
 - docs/tasks/TASK-001-REPORT.md
-- docs/tasks/TASK-001.1-SPECIFICATION.md
 - docs/tasks/TASK-001.1-REPORT.md
 - docs/research/capcut-integration-spike.md
-- docs/research/environment-inspection.md
-- docs/adr/
 
-Read PROJECT_SPECIFICATION.md if supplied.
-
-Do not recreate an absent original
-specification by inventing requirements.
-
-Inspect the local proof-of-concept artifacts:
+Consultar também os artefatos locais da prova
+de conceito:
 
     workspace/experiments/capcut-poc/
 
-These artifacts are intentionally excluded
-from Git.
+Esses artefatos não estão disponíveis no GitHub,
+pois são arquivos experimentais locais.
 
-Review, when locally available:
+Utilizar as evidências existentes para compreender
+a estrutura real dos projetos do CapCut.
 
-- Experimental Python script.
-- Original project manifests.
-- Native duplicate manifests.
-- Pre-cut backup.
-- Post-cut project state.
-- Manual validation evidence.
-- File-level differences.
-- Root timeline structure.
-- Nested timeline structure.
-- Duration metadata.
-
-Do not treat the experimental implementation
-as production-ready code.
-
-Extract validated technical knowledge from it.
+Não repetir investigações já concluídas quando
+as evidências existentes forem suficientes.
 
 ---
 
-## 4. Main objective
+## 5. Objetivo principal
 
-Implement a reusable CapCut integration
-capable of:
+Implementar uma camada reutilizável de integração
+com projetos existentes do CapCut Desktop.
 
-1. Locating existing CapCut projects.
-2. Identifying projects by name, ID or path.
-3. Reading supported project metadata.
-4. Reading supported timeline structures.
-5. Identifying tracks and segments.
-6. Identifying media assets.
-7. Mapping segment references to source media.
-8. Identifying temporal units.
-9. Normalizing CapCut-specific data.
-10. Producing a generic ProjectSnapshot.
-11. Detecting incompatible project structures.
-12. Reporting available integration capabilities.
-13. Exposing results through the CLI.
-14. Producing machine-readable JSON.
-15. Preserving all original project files.
+Ao finalizar esta atividade, o sistema deverá
+conseguir:
 
-All production functionality introduced
-in this task must be read-only.
+1. Localizar os projetos existentes.
+2. Identificar um projeto específico.
+3. Ler seus metadados.
+4. Interpretar sua timeline.
+5. Identificar trilhas e segmentos.
+6. Identificar os arquivos de mídia utilizados.
+7. Identificar os intervalos de origem dos segmentos.
+8. Identificar suas posições na timeline.
+9. Identificar estruturas incompatíveis.
+10. Retornar informações estruturadas.
+11. Reportar erros de maneira objetiva.
 
----
+A TASK-002 deverá fornecer os dados necessários
+para que a TASK-003 consiga analisar o áudio
+dos vídeos presentes na timeline.
 
-## 5. Scope
-
-### 5.1. In scope
-
-- Residual TASK-001.1 corrections.
-- Generic project models.
-- Generic timeline models.
-- Generic media asset models.
-- Generic editor integration contracts.
-- CapCut project discovery.
-- CapCut project selection.
-- CapCut metadata reader.
-- CapCut timeline reader.
-- Schema detection.
-- Version-specific format handling.
-- Media reference resolution.
-- Project fingerprinting.
-- Compatibility inspection.
-- Capability reporting.
-- Read-only CLI commands.
-- JSON output.
-- Tests.
-- Sanitized fixtures.
-- Integration documentation.
-
-### 5.2. Out of scope
-
-Do not implement:
-
-- Production project writing.
-- Automatic silence removal.
-- FFmpeg silence detection.
-- Production audio analysis engine.
-- Whisper.
-- Silero VAD.
-- Transcription.
-- Segment mutation.
-- Ripple Delete.
-- CutPlanner.
-- Production TimelineTransformer.
-- Production BackupManager.
-- Production TransactionManager.
-- Live editing.
-- MCP server.
-- Skills.
-- GUI.
-- Video export.
-- Cloud integrations.
-
-A narrowly scoped restoration experiment
-on the existing disposable POC project is
-allowed only to close the prior validation
-gap.
-
-No production project modification is allowed.
+Todas as novas operações desta atividade
+deverão ser somente leitura.
 
 ---
 
-## 6. Stage 0 — Close residual audit findings
+## 6. Escopo
 
-Before implementing the new integration,
-resolve the remaining issues from TASK-001.1.
+### Dentro do escopo
 
-### 6.1. FIX-001 — Environment-independent tests
+- Descoberta de projetos.
+- Seleção de projetos.
+- Leitura de metadados.
+- Leitura da timeline.
+- Identificação de trilhas.
+- Identificação de segmentos.
+- Identificação de mídias.
+- Normalização dos dados.
+- Validação básica de compatibilidade.
+- Interface CLI.
+- Saída JSON.
+- Tratamento de erros.
+- Logs.
+- Testes essenciais de desenvolvimento.
+- Documentação das capacidades implementadas.
 
-The current test suite contains assertions
-depending on the ignored machine-local
-configuration file.
+### Fora do escopo
 
-Examples include assumptions that:
+- Detecção de silêncios.
+- Processamento avançado de áudio.
+- Alteração da timeline.
+- Aplicação de cortes.
+- Exportação de vídeos.
+- Sistema completo de backups.
+- Gerenciamento de versões de projetos.
+- Servidor MCP.
+- Criação de skills.
+- Integração com LLM.
+- Interface gráfica.
+- Novas integrações com outros editores.
 
-- CapCut version is always 9.9.0.
-- config/local.toml is always present.
-- The configuration source is always custom+local.
-
-These assumptions are not portable.
-
-Review:
-
-    tests/unit/test_config.py
-    tests/unit/test_cli.py
-    tests/conftest.py
-
-Implement isolated fixtures using temporary
-configuration files and controlled environment
-variables.
-
-The unit suite must run without:
-
-- CapCut installed.
-- FFmpeg installed.
-- FFprobe installed.
-- config/local.toml.
-- workspace/tools.
-- User-specific directories.
-- Existing CapCut projects.
-- User-specific environment variables.
-
-Mock external dependencies where appropriate.
-
-Separate unit tests from environment-specific
-integration tests.
-
-Validate the suite in an isolated configuration
-that cannot read the real machine-local file.
-
-Do not delete or overwrite the user's real
-local configuration.
-
-Acceptance criteria:
-
-- [ ] Unit tests do not depend on CapCut 9.9.0.
-- [ ] Unit tests do not depend on local.toml.
-- [ ] Tests use deterministic fixtures.
-- [ ] Tests pass without real CapCut projects.
-- [ ] Tests do not invoke unmocked external tools
-      unless explicitly classified as integration tests.
-
-### 6.2. FIX-002 — Validate restoration
-
-Use only the existing disposable POC project
-or another explicitly authorized disposable
-duplicate.
-
-Verify that the pristine backup is available.
-
-Before restoration:
-
-- Ensure CapCut is closed.
-- Verify backup identity.
-- Verify backup checksums.
-- Verify destination identity.
-- Preserve the currently edited copy.
-
-Restore the disposable project from its
-pre-cut baseline.
-
-Validate:
-
-- Restored timeline duration.
-- Restored segment count.
-- Restored file checksums.
-- Original media integrity.
-- Opening in CapCut.
-- Playback after restoration.
-
-If UI validation requires user interaction,
-provide exact instructions and record the
-validation status separately.
-
-Do not implement the production BackupManager
-in this activity.
-
-### 6.3. FIX-003 — Reproducible uv environment
-
-Investigate why uv was unavailable in the
-final shell session of TASK-001.1.
-
-Validate:
-
-    uv --version
-    uv sync --locked
-
-If uv is installed outside PATH, document
-its actual invocation method.
-
-Do not change global Windows PATH without
-authorization.
-
-Verify that a new contributor can reproduce
-the Python environment using documented
-installation instructions.
-
-### 6.4. FIX-004 — Documentation consistency
-
-Review AGENTS.md safety language.
-
-Distinguish:
-
-- Direct file modification while CapCut is open:
-  prohibited.
-
-- Future live integration through a verified
-  mechanism:
-  potentially supported, but not validated.
-
-The documentation must not contradict itself.
-
-Record the outstanding audio synchronization
-validation requirement.
-
-Record the missing original specification
-if it has not been provided.
+Não implementar funcionalidades pertencentes
+às próximas atividades.
 
 ---
 
-## 7. Architectural principles
+## 7. Etapa 1 — Aproveitamento da prova de conceito
 
-### 7.1. One engine, multiple capabilities
+Revisar os artefatos produzidos na TASK-001.1.
 
-The integration must be reusable by:
+Identificar e documentar:
 
-- Silence removal.
-- Speech editing.
-- Caption generation.
-- Visual editing.
-- Future timeline operations.
-- Future export operations.
+- Arquivos responsáveis pela timeline.
+- Arquivos responsáveis pelos metadados.
+- Relacionamento entre arquivos principais
+  e arquivos espelhados.
+- Identificadores dos projetos.
+- Identificadores das trilhas.
+- Identificadores dos segmentos.
+- Identificadores dos materiais.
+- Referências aos arquivos de mídia.
+- Unidades temporais.
+- Estruturas utilizadas para representar cortes.
 
-Do not design models exclusively around
-silence detection.
+A prova de conceito demonstrou que a versão
+testada do CapCut possui múltiplos arquivos
+relacionados ao estado da timeline.
 
-### 7.2. Editor-independent domain models
+A integração deverá considerar essa característica.
 
-Generic models must not depend on CapCut
-field names.
+Utilizar o conhecimento adquirido no experimento
+sem transformar diretamente o script experimental
+em código de produção.
 
-CapCut-specific concepts must be translated
-inside the integration layer.
-
-For example:
-
-Generic model:
-
-    source_start_us
-
-Possible CapCut representation:
-
-    source_timerange.start
-
-Do not leak editor-specific JSON structures
-into generic business logic.
-
-### 7.3. Read-only behavior
-
-All project discovery, inspection, loading,
-normalization and validation operations
-must preserve the project files.
-
-No method implemented in this task may
-write to a real CapCut project.
-
-### 7.4. Explicit compatibility
-
-Never infer compatibility solely from:
-
-- CapCut being installed.
-- A project containing JSON.
-- A recognized directory name.
-- A user-reported version.
-- Successful parsing of one file.
-
-Separate project readability from
-production editing compatibility.
-
-### 7.5. Fail-safe behavior
-
-Unknown or inconsistent structures must
-produce controlled diagnostic results.
-
-Do not silently discard unrecognized tracks,
-effects or other project elements.
+Não repetir a prova de conceito de corte nesta
+atividade, salvo se for necessário esclarecer
+uma informação técnica indispensável.
 
 ---
 
-## 8. Proposed directory structure
+## 8. Etapa 2 — Estrutura da integração
 
-Extend the existing src layout.
+Expandir a estrutura existente de maneira simples.
+
+Estrutura sugerida:
 
     src/video_editor/
       core/
-        config.py
-        errors.py
-        contracts.py
         models/
           project.py
-          media.py
           timeline.py
-          capabilities.py
+          media.py
 
       application/
         doctor.py
-        list_projects.py
-        inspect_project.py
+        projects.py
 
       integrations/
-        __init__.py
-        base.py
-
         capcut/
-          __init__.py
           discovery.py
           reader.py
-          inspector.py
-          schema.py
           normalizer.py
-          compatibility.py
-          fingerprint.py
 
       cli/
         main.py
 
-      services/
-        logging.py
+A estrutura é uma referência, não uma obrigação
+de criar exatamente esses arquivos.
 
-    tests/
-      unit/
-      integration/
-      contract/
-      fixtures/
-        capcut/
-          sanitized/
+Reutilizar os componentes existentes.
 
-    docs/
-      research/
-      adr/
-      tasks/
+Não criar classes vazias, interfaces especulativas
+ou frameworks de plugins.
 
-This structure is a reference.
+Manter os seguintes limites:
 
-Adjust when technically justified.
+- Core: modelos genéricos.
+- Application: coordenação das operações.
+- Integrations: particularidades do CapCut.
+- CLI: entrada e apresentação dos resultados.
 
-Avoid empty packages and speculative
-abstractions.
-
-Do not introduce a dynamic plugin framework.
+A lógica específica do CapCut não deverá
+ser incorporada aos modelos genéricos.
 
 ---
 
-## 9. Generic domain models
+## 9. Etapa 3 — Descoberta de projetos
 
-Use typed Pydantic models where validation
-and serialization are required.
+Implementar uma capacidade reutilizável para
+localizar projetos locais do CapCut.
 
-Use integer microseconds for normalized
-time values.
+Utilizar o diretório configurado no projeto.
 
-Do not use floats as the internal timeline
-coordinate representation.
+Considerar como caminho padrão candidato:
 
-### 9.1. ProjectReference
+    %LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft\
 
-Minimum fields:
+Não assumir que esse caminho será igual em
+todas as instalações.
 
-- editor
+Reutilizar a infraestrutura de configuração
+existente.
+
+A descoberta deverá retornar:
+
+- Nome do projeto.
+- Identificador.
+- Caminho.
+- Duração, quando disponível.
+- Estado de leitura.
+
+Permitir selecionar um projeto por:
+
+- Nome.
+- ID.
+- Caminho autorizado.
+
+Caso existam projetos com o mesmo nome,
+informar a ambiguidade e solicitar o ID.
+
+Não selecionar arbitrariamente um projeto.
+
+Tratar diretórios inexistentes, arquivos
+inválidos e problemas de permissão.
+
+Um projeto inválido não deverá necessariamente
+impedir a descoberta dos demais.
+
+Não realizar varreduras indiscriminadas
+no computador do usuário.
+
+---
+
+## 10. Etapa 4 — Leitura dos projetos
+
+Implementar um leitor dos formatos locais
+identificados durante a prova de conceito.
+
+O leitor deverá extrair:
+
+- Identificação do projeto.
+- Duração da timeline.
+- Configurações relevantes.
+- Trilhas.
+- Segmentos.
+- Materiais.
+- Referências de mídia.
+- Intervalos de origem.
+- Intervalos de destino.
+- Velocidade de reprodução, quando conhecida.
+
+A implementação deverá considerar os arquivos
+espelhados identificados no Technical Spike.
+
+Caso existam informações conflitantes entre
+arquivos relevantes, reportar o problema.
+
+Não assumir arbitrariamente qual arquivo
+possui a informação correta.
+
+Caso o formato seja desconhecido ou incompatível,
+retornar um erro claro.
+
+Não tentar descriptografar formatos protegidos.
+
+Não modificar ou corrigir automaticamente
+arquivos do CapCut.
+
+Se o projeto estiver aberto, a leitura poderá
+ocorrer somente quando for possível obter um
+estado consistente.
+
+Não confundir leitura com autorização de escrita.
+
+---
+
+## 11. Etapa 5 — Modelos genéricos
+
+Criar modelos tipados que representem os dados
+necessários para as próximas capacidades.
+
+Utilizar microssegundos inteiros para
+representação temporal interna.
+
+### Project
+
+Campos mínimos:
+
 - project_id
 - project_name
 - project_path
-
-Optional fields:
-
-- created_at
-- updated_at
+- editor
+- editor_version
 - duration_us
-- source_version
-- discovery_status
 
-A project path must be represented
-consistently and validated.
+### MediaAsset
 
-Do not use the project name as the
-only unique identifier.
-
-### 9.2. MediaAsset
-
-Minimum fields:
+Campos mínimos:
 
 - asset_id
 - media_type
 - file_path
 - exists
-- duration_us, when available
-- source_metadata
+- duration_us, quando disponível
 
-Media types should be extensible.
+A existência do arquivo não comprova que
+ele seja uma mídia válida.
 
-Initial examples:
+Metadados encontrados no projeto deverão
+ser identificados como informações do editor.
 
-- video
-- audio
-- image
-- text
-- unknown
+A análise real da mídia será realizada
+na TASK-003.
 
-Do not run FFprobe automatically as part
-of every project read.
+### TimelineTrack
 
-Media metadata found in CapCut must be
-identified as editor-reported metadata.
+Campos mínimos:
 
-Do not represent it as independently
-verified file metadata.
+- track_id
+- track_type
+- segments
 
-Detailed media probing belongs to TASK-003.
+### TimelineSegment
 
-### 9.3. TimelineSegment
-
-Minimum fields:
+Campos mínimos:
 
 - segment_id
 - track_id
@@ -546,1556 +404,634 @@ Minimum fields:
 - timeline_start_us
 - timeline_duration_us
 - playback_speed
-- segment_type
 
-Represent playback speed using an exact
-or explicitly validated numeric representation
-where practical.
+### ProjectSnapshot
 
-Unsupported speed curves or temporal
-transformations must be identified.
-
-Do not silently assume 1x playback speed
-when the source data does not establish it.
-
-### 9.4. TimelineTrack
-
-Minimum fields:
-
-- track_id
-- track_type
-- segment_count
-- segments
-
-Identify unknown track types.
-
-Do not discard tracks that are outside
-the current editing scope.
-
-### 9.5. TimelineSnapshot
-
-Minimum fields:
-
-- duration_us
-- tracks
-- segment_count
-- frame_rate, when known
-- resolution, when known
-- warnings
-
-Preserve the distinction between:
-
-- Source duration.
-- Source interval duration.
-- Target interval duration.
-- Complete timeline duration.
-
-### 9.6. ProjectSnapshot
-
-Minimum fields:
+Campos mínimos:
 
 - schema_version
-- editor
-- editor_version
-- editor_version_source
-- project_reference
-- project_fingerprint
-- timeline
+- project
+- tracks
 - media_assets
 - detected_features
 - compatibility
-- available_capabilities
 - warnings
 
-The model must be serializable to JSON.
+O ProjectSnapshot deverá fornecer uma representação
+genérica do projeto, independente dos nomes de
+campos utilizados internamente pelo CapCut.
 
-### 9.7. CapabilityStatus
-
-Suggested states:
-
-- AVAILABLE
-- UNSUPPORTED
-- NOT_VERIFIED
-- NOT_IMPLEMENTED
-- BLOCKED
-
-Do not use a boolean alone when a capability
-requires additional context.
-
-Each capability result should contain:
-
-- capability_name
-- status
-- reason
-- constraints
-
-### 9.8. ProjectCompatibility
-
-Separate these concepts:
-
-- metadata_read_status
-- timeline_read_status
-- schema_status
-- offline_poc_status
-- production_write_status
-- live_write_status
-- detected_features
-- blocking_reasons
-- warnings
-
-The narrow proof of concept may remain
-recorded as OFFLINE_ONLY.
-
-Production writing must remain unavailable.
+Esses modelos deverão ser reutilizáveis pelas
+futuras capacidades de edição.
 
 ---
 
-## 10. Editor integration contract
+## 12. Etapa 6 — Coordenadas temporais
 
-Define a generic interface for project
-discovery and inspection.
+É fundamental distinguir:
 
-Example:
+1. Posição no arquivo de mídia original.
+2. Posição do segmento na timeline.
 
-    class ProjectReader(Protocol):
+Exemplo:
 
-        def discover_projects(
-            self
-        ) -> list[ProjectReference]:
-            ...
+Um vídeo original possui 60 segundos.
 
-        def resolve_project(
-            self,
-            reference: ProjectSelector
-        ) -> ProjectReference:
-            ...
+O projeto utiliza apenas o intervalo de
+10 a 40 segundos desse vídeo.
 
-        def inspect_project(
-            self,
-            reference: ProjectReference
-        ) -> ProjectInspection:
-            ...
+O segmento está posicionado no início da timeline.
 
-        def read_project(
-            self,
-            reference: ProjectReference
-        ) -> ProjectSnapshot:
-            ...
+Representação:
 
-        def get_capabilities(
-            self,
-            reference: ProjectReference
-        ) -> CapabilityReport:
-            ...
+    source_start_us = 10000000
+    source_duration_us = 30000000
 
-The contract may be adapted as required.
+    timeline_start_us = 0
+    timeline_duration_us = 30000000
 
-The application layer must depend on
-generic integration contracts rather than
-directly accessing CapCut JSON.
+Não confundir o início do segmento na timeline
+com o início do conteúdo no arquivo original.
 
-Do not implement writer methods or
-fake write capabilities in this task.
+Essa distinção será utilizada na TASK-003
+para identificar quais regiões de áudio
+devem ser analisadas.
+
+Também será utilizada posteriormente para
+calcular e aplicar cortes corretamente.
+
+Validar as unidades temporais com base nas
+evidências reais do formato do CapCut.
+
+Não assumir que todos os campos temporais
+utilizam a mesma unidade.
 
 ---
 
-## 11. CapCut project discovery
+## 13. Etapa 7 — Identificação de mídias
 
-Implement discovery using the effective
-project directory configuration.
+Implementar a resolução das referências
+entre segmentos e arquivos de mídia.
 
-Respect the existing configuration precedence.
+O sistema deverá conseguir responder:
 
-The default Windows path remains a candidate,
-not a universal contract.
+- Qual arquivo está associado ao segmento?
+- Onde esse arquivo está localizado?
+- O arquivo existe?
+- Qual intervalo do arquivo está sendo utilizado?
+- Onde esse intervalo está posicionado na timeline?
 
-Use the configured directory when available.
+Tratar:
 
-Discovery should:
+- Arquivos inexistentes.
+- Caminhos inválidos.
+- Caminhos com espaços.
+- Caracteres Unicode.
+- Múltiplos segmentos do mesmo arquivo.
+- Referências inconsistentes.
 
-1. Validate the directory.
-2. Enumerate candidate project directories.
-3. Identify relevant metadata.
-4. Extract project identifiers.
-5. Extract project names.
-6. Return structured results.
-7. Report invalid or unreadable candidates.
+Não copiar, mover ou modificar arquivos.
 
-Do not recursively scan arbitrary user
-directories.
+Não executar análise de áudio nesta atividade.
 
-Handle:
-
-- Empty projects directory.
-- Missing projects directory.
-- Permission errors.
-- Invalid project directories.
-- Duplicate names.
-- Duplicate identifiers.
-- Missing metadata files.
-- Invalid metadata.
-- Non-project directories.
-- Unicode names.
-- Paths containing spaces.
-- Junctions and symbolic links.
-- Cloud-only or unavailable files.
-
-Do not hydrate cloud-only media automatically.
-
-Do not modify directory contents.
-
-A malformed project must not necessarily
-prevent discovery of other valid projects.
+Não procurar automaticamente mídias ausentes
+em todos os diretórios do computador.
 
 ---
 
-## 12. Project selection
+## 14. Etapa 8 — Compatibilidade básica
 
-Support project selection by:
+O sistema deverá identificar se o projeto
+está dentro das condições inicialmente
+planejadas para o MVP.
 
-- Project name.
-- Project ID.
-- Explicit project path.
+Condições:
 
-Selection rules:
+- Uma trilha principal de vídeo.
+- Um arquivo de vídeo original.
+- Um ou mais segmentos simples desse arquivo.
+- Velocidade normal de reprodução.
+- Áudio incorporado ao vídeo, quando verificável.
+- Ausência de efeitos incompatíveis.
+- Ausência de transições incompatíveis.
+- Ausência de legendas e trilhas adicionais.
+- Estrutura de projeto reconhecida.
+- Referências de mídia válidas.
 
-### Project name
+Não realizar análise avançada de recursos
+ainda não suportados.
 
-Use an exact or documented normalized
-name comparison.
+Identificar e reportar estruturas desconhecidas.
 
-If more than one project matches,
-return an ambiguity error.
+Diferenciar:
 
-Never choose arbitrarily.
+- Projeto localizado.
+- Projeto legível.
+- Timeline interpretada.
+- Projeto potencialmente compatível com o MVP.
+- Projeto incompatível.
+- Compatibilidade não verificada.
 
-### Project ID
+A leitura bem-sucedida não significa que
+o projeto já possa ser editado pelo sistema.
 
-Use the identifier established by
-validated project metadata.
-
-### Project path
-
-Resolve and validate the requested path.
-
-Require it to remain within an explicitly
-authorized project root unless a separate
-explicit path policy is documented.
-
-Do not traverse arbitrary user folders.
-
-### Invalid combinations
-
-Reject conflicting selectors.
-
-Examples:
-
-    --project together with --project-id
-
-unless the CLI explicitly supports and
-validates their combination.
+A escrita de produção continuará indisponível.
 
 ---
 
-## 13. CapCut schema investigation
+## 15. Etapa 9 — Interface CLI
 
-Review the local POC evidence before
-implementing schema handling.
-
-Document the exact files identified
-during the successful experiment.
-
-Determine:
-
-- Root project metadata files.
-- Root timeline files.
-- Nested timeline files.
-- Authoritative timeline selection.
-- Mirrored timeline behavior.
-- Duration metadata.
-- Project identifiers.
-- Timeline identifiers.
-- Material identifiers.
-- Segment identifiers.
-- Media reference structure.
-- Temporal units.
-
-Do not assume that file names from
-community tools are authoritative.
-
-Document verified schema characteristics
-for the tested CapCut build.
-
-The report established a successful
-offline POC associated with Desktop 9.9.0
-and installed build folder 9.9.0.4252.
-
-Distinguish the user-reported version from
-independently obtained runtime information.
-
-If local evidence is unavailable,
-do not invent schema mappings.
-
-Record the blocker and continue generic
-model development where possible.
-
----
-
-## 14. Version-specific schema handling
-
-Implement a narrowly scoped handler
-for the verified local draft structure.
-
-Do not claim universal CapCut support.
-
-Separate:
-
-- Schema recognition.
-- Schema parsing.
-- Model normalization.
-- Feature compatibility.
-
-For unknown schemas:
-
-- Discovery may return limited metadata.
-- Inspection may report diagnostics.
-- Full timeline normalization must be
-  blocked when unsafe or unreliable.
-- Production writing remains unavailable.
-
-Use structural signatures where appropriate.
-
-Do not assume a matching application
-version guarantees a matching project schema.
-
-A versioned schema handler may be introduced
-without creating a complex registry framework.
-
----
-
-## 15. Project reader
-
-Implement a read-only reader capable
-of loading supported project files.
-
-Requirements:
-
-- Handle file encoding correctly.
-- Handle malformed JSON.
-- Handle truncated files.
-- Handle missing files.
-- Handle unsupported formats.
-- Handle file access errors.
-- Validate expected structures.
-- Preserve unknown-feature information.
-- Detect inconsistent identifiers.
-- Detect missing references.
-
-Do not rewrite or reformat the source files.
-
-Do not attempt to decrypt protected formats.
-
-### 15.1. Mirrored timeline validation
-
-The POC required synchronization of
-multiple project files.
-
-Implement detection of the relevant
-mirrored structures.
-
-Where applicable, compare:
-
-- Timeline identifiers.
-- Segment identifiers.
-- Segment counts.
-- Source intervals.
-- Target intervals.
-- Durations.
-- Material references.
-
-Do not require byte-identical files when
-the actual format permits legitimate
-differences.
-
-Document which fields must agree.
-
-If authoritative timeline selection is
-ambiguous, block reliable normalization.
-
-### 15.2. Concurrent modifications
-
-CapCut may change project files during
-inspection.
-
-Detect relevant state changes across
-the read operation using fingerprints,
-file metadata or another validated mechanism.
-
-If a consistent snapshot cannot be obtained:
-
-- Report a concurrent state conflict.
-- Retry only within documented limits.
-- Never silently combine inconsistent states.
-
-Reading while CapCut is open may be
-supported only where a consistent snapshot
-can be obtained.
-
-This does not authorize writing.
-
----
-
-## 16. Media asset resolution
-
-Identify project material references.
-
-Resolve media asset IDs to source paths.
-
-Handle:
-
-- Existing media.
-- Missing media.
-- Absolute paths.
-- Relative paths.
-- Windows path separators.
-- Unicode filenames.
-- Paths containing spaces.
-- Duplicate references.
-- Multiple segments referencing one asset.
-- Unavailable cloud files.
-
-Do not copy media.
-
-Do not move media.
-
-Do not generate proxy media.
-
-Do not modify media.
-
-Do not scan the entire disk to find
-missing files.
-
-Missing assets must be represented
-in the inspection result.
-
-A missing asset may block future editing
-without preventing useful metadata inspection.
-
----
-
-## 17. Timeline normalization
-
-Translate supported CapCut structures
-into generic timeline models.
-
-Example:
-
-CapCut-specific fields:
-
-    source_timerange.start
-    source_timerange.duration
-    target_timerange.start
-    target_timerange.duration
-    material_id
-
-Generic fields:
-
-    source_start_us
-    source_duration_us
-    timeline_start_us
-    timeline_duration_us
-    asset_id
-
-Use mappings confirmed by local evidence.
-
-Do not invent mappings based solely on
-field-name similarity.
-
-Validate:
-
-- Integer temporal values.
-- Nonnegative starts.
-- Positive segment durations.
-- Reference integrity.
-- Unique segment identifiers.
-- Track membership.
-- Known timeline boundaries.
-- Temporal unit consistency.
-
-Identify existing:
-
-- Timeline gaps.
-- Timeline overlaps.
-- Trimmed clips.
-- Multiple source intervals.
-- Multiple media assets.
-- Playback speed changes.
-
-Do not modify these structures.
-
-Existing gaps and overlaps may be
-legitimate in general editing projects.
-
-Report them rather than automatically
-changing or rejecting them in the
-generic model.
-
-Apply feature-specific restrictions
-during compatibility evaluation.
-
----
-
-## 18. Feature detection
-
-Identify project features where supported
-by the observed schema.
-
-Initial feature categories:
-
-- Single video track.
-- Multiple video tracks.
-- Audio tracks.
-- Embedded audio references.
-- External audio references.
-- Multiple segments.
-- Multiple media assets.
-- Trimmed source intervals.
-- Playback speed changes.
-- Captions.
-- Text overlays.
-- Effects.
-- Transitions.
-- Keyframes.
-- Unknown structures.
-
-Do not claim feature absence when it
-cannot be reliably established.
-
-Represent uncertain findings explicitly.
-
-Example:
-
-    {
-      "feature": "transitions",
-      "status": "NOT_VERIFIED"
-    }
-
-Do not implement the editing of these
-features.
-
-The goal is identification and
-compatibility reporting.
-
----
-
-## 19. Compatibility validation
-
-Create reusable compatibility evaluation.
-
-Do not conflate generic project validity
-with eligibility for a specific operation.
-
-Example:
-
-A project with multiple tracks may be
-structurally valid and readable.
-
-However, it may be incompatible with
-the first automatic silence-removal
-workflow.
-
-Represent both states independently.
-
-### Initial silence-removal candidate profile
-
-The planned first workflow requires:
-
-- One primary video track.
-- One source video asset.
-- One or more supported simple segments.
-- Embedded audio.
-- Normal playback speed.
-- No unsupported effects.
-- No unsupported transitions.
-- No captions or text overlays.
-- Valid source references.
-- Consistent temporal coordinates.
-- Known project schema.
-
-Do not declare the project editable
-merely because these conditions are met.
-
-Report eligibility as preliminary.
-
-Additional media, safety and write
-validations will be implemented later.
-
----
-
-## 20. Project fingerprinting
-
-Implement a read-only project fingerprint.
-
-The fingerprint should represent the
-relevant project state.
-
-Use SHA-256 where appropriate.
-
-Include:
-
-- Relevant project files.
-- Deterministic file ordering.
-- Relative file identities.
-- Relevant file contents.
-- Schema identifier.
-
-Avoid hashing entire large source videos
-during normal project discovery.
-
-Media integrity validation can be
-performed separately when required.
-
-Define the difference between:
-
-- Project fingerprint.
-- Media identity.
-- Media content checksum.
-
-Do not include volatile timestamps
-unless technically necessary.
-
-Ensure repeated reads of an unchanged
-project produce equivalent fingerprints.
-
-Detect changes to relevant timeline files.
-
----
-
-## 21. CLI commands
-
-Extend the existing Typer CLI.
-
-Preserve existing:
+Preservar os comandos existentes:
 
     video-editor version
     video-editor doctor
     video-editor doctor --json
 
-Add the following functional commands.
+Implementar:
 
-### 21.1. List projects
+### Listar projetos
 
     video-editor projects
 
-JSON mode:
+Saída JSON:
 
     video-editor projects --json
 
-Display:
-
-- Project name.
-- Project ID.
-- Project duration, when available.
-- Project path.
-- Discovery status.
-- Basic readability status.
-
-Do not perform full media analysis for
-every discovered project.
-
-### 21.2. Inspect project
+### Inspecionar projeto
 
     video-editor inspect --project "AI_EDITOR_TEST_001"
 
-Alternative selectors:
+Seleção alternativa:
 
     video-editor inspect --project-id "<id>"
 
     video-editor inspect --project-path "<path>"
 
-JSON mode:
+Saída estruturada:
 
     video-editor inspect --project "AI_EDITOR_TEST_001" --json
 
-Display:
+A saída JSON deverá conter os dados
+normalizados do ProjectSnapshot.
 
-- Project identity.
-- Editor version information.
-- Schema status.
-- Timeline duration.
-- Tracks.
-- Segments.
-- Media assets.
-- Detected features.
-- Missing references.
-- Compatibility states.
-- Warnings.
+Não é necessário criar um comando snapshot
+se inspect --json já fornecer essas informações.
 
-### 21.3. Project snapshot
-
-    video-editor snapshot --project "AI_EDITOR_TEST_001" --json
-
-Return the normalized ProjectSnapshot.
-
-A snapshot is a structured representation,
-not a backup of the CapCut project.
-
-Do not modify the project.
-
-Optional persistence of snapshots must
-be limited to the application's workspace.
-
-### 21.4. Capabilities
-
-    video-editor capabilities
-
-Optional project-specific inspection:
-
-    video-editor capabilities --project "AI_EDITOR_TEST_001"
-
-JSON mode:
+### Consultar capacidades
 
     video-editor capabilities --json
 
-Return only real capability statuses.
+Retornar somente capacidades efetivamente
+implementadas e seus respectivos estados.
 
-Example:
+Exemplo:
 
     {
       "discover_projects": "AVAILABLE",
       "inspect_project": "AVAILABLE",
       "read_timeline": "AVAILABLE",
       "detect_silence": "NOT_IMPLEMENTED",
-      "remove_intervals": "NOT_IMPLEMENTED",
-      "write_project": "NOT_IMPLEMENTED",
+      "edit_timeline": "NOT_IMPLEMENTED",
       "live_editing": "NOT_VERIFIED"
     }
 
-Availability must reflect actual
-implementation and validated conditions.
+Esse comando será útil para futuras
+integrações com agentes.
 
-Do not create fake operations.
-
----
-
-## 22. Doctor integration
-
-Update doctor to consume the new
-integration status.
-
-The existing implementation checks
-for the presence of reader.py and writer.py.
-
-File existence is not a sufficient
-capability contract.
-
-Replace file-presence inference with
-explicit integration capabilities
-or readiness checks.
-
-Report separately:
-
-- CapCut installation detected.
-- Project directory accessible.
-- Project discovery implemented.
-- Project metadata reader implemented.
-- Timeline reader implemented.
-- Supported schema identified.
-- Project inspection readiness.
-- Production write readiness.
-
-Production write readiness must remain false.
-
-Live editing readiness must remain false
-or NOT_VERIFIED.
-
-Avoid using the narrow POC status to
-automatically enable production operations.
+Não implementar um registro complexo
+de capacidades nesta atividade.
 
 ---
 
-## 23. Error handling
+## 16. Etapa 10 — Tratamento de erros
 
-Extend the existing exception hierarchy
-when needed.
+Reutilizar a infraestrutura de erros
+e logging já existente.
 
-Possible exceptions:
+Utilizar mensagens claras e códigos
+de erro consistentes.
 
-- ProjectNotFoundError
-- AmbiguousProjectError
-- ProjectAccessError
-- ProjectSchemaError
-- UnsupportedSchemaError
-- InvalidProjectReferenceError
-- ConcurrentProjectChangeError
-- ProjectIntegrityError
+Exemplos:
 
-Implement only exceptions with
-actual usage.
+- PROJECT_NOT_FOUND
+- PROJECT_AMBIGUOUS
+- PROJECT_ACCESS_DENIED
+- PROJECT_SCHEMA_UNSUPPORTED
+- PROJECT_STATE_INCONSISTENT
+- MEDIA_NOT_FOUND
+- INVALID_PROJECT_REFERENCE
 
-Provide actionable messages.
+Exemplo de retorno:
 
-Example:
+    {
+      "status": "error",
+      "error_code": "MEDIA_NOT_FOUND",
+      "message": "The referenced video file was not found.",
+      "project": "AI_EDITOR_TEST_001",
+      "operation_id": "<operation-id>"
+    }
 
-    Multiple projects match the requested name.
-    Select a project using --project-id.
+Registrar detalhes técnicos nos logs.
 
-Never return an uncontrolled traceback
-for expected user or environment errors.
+Não enviar stack traces extensos
+ao agente durante operações normais.
 
-Document exit codes.
+Não ocultar falhas.
 
-Maintain compatibility with existing
-CLI error behavior.
+Não reportar sucesso quando os dados
+necessários não puderem ser obtidos.
 
-JSON output must remain machine-readable.
-
-Operational messages must go to stderr.
-
----
-
-## 24. Safety requirements
-
-### 24.1. Read-only project operations
-
-The following commands must never
-modify CapCut project files:
-
-- doctor
-- projects
-- inspect
-- snapshot
-- capabilities
-
-### 24.2. Workspace isolation
-
-Logs, snapshots and reports must be
-stored only in authorized application
-workspace directories.
-
-Validate that workspace and logging paths
-cannot overlap protected project or
-media paths.
-
-Do not allow application-generated files
-to overwrite source project files.
-
-### 24.3. External processing
-
-All project data must remain local.
-
-Do not send:
-
-- Project metadata.
-- Video files.
-- Audio files.
-- Timeline content.
-- User paths.
-
-to external services.
-
-### 24.4. Untrusted project data
-
-Treat project metadata and JSON content
-as untrusted input.
-
-Do not interpret metadata as executable
-instructions.
-
-Do not execute commands obtained from
-project files.
-
-Validate file references before accessing
-them.
-
-Avoid unsafe path traversal and uncontrolled
-symbolic-link traversal.
-
-### 24.5. Unknown schemas
-
-Do not modify or attempt to repair
-unknown schemas.
-
-Return explicit compatibility diagnostics.
+Garantir que a saída JSON não seja
+misturada com mensagens de logging.
 
 ---
 
-## 25. Sanitized test fixtures
+## 17. Etapa 11 — Atualização do doctor
 
-Create minimal, sanitized fixtures
-representing locally validated project
-structures.
+Atualizar o diagnóstico existente para
+refletir as capacidades realmente
+implementadas nesta atividade.
 
-Fixtures must not contain:
+Não utilizar apenas a existência de
+arquivos Python como prova de que uma
+capacidade funciona.
 
-- Personal videos.
-- Personal audio.
-- Real client data.
-- Credentials.
-- Private Windows paths.
-- User account identifiers.
-- Unnecessary proprietary project content.
+O doctor deverá indicar:
 
-Use synthetic identifiers and synthetic
-media references.
+- CapCut detectado.
+- Diretório de projetos disponível.
+- Leitura de projetos implementada.
+- Compatibilidade de leitura.
+- Escrita de projetos indisponível.
+- Edição live não verificada.
 
-Document which observed schema properties
-are represented.
+Não executar a suíte de testes
+durante o comando doctor.
 
-Do not commit complete real CapCut projects
-without explicit review and authorization.
-
-Fixture examples:
-
-    tests/fixtures/capcut/sanitized/
-      valid_single_clip/
-      valid_trimmed_clip/
-      valid_multiple_segments/
-      missing_media/
-      malformed_metadata/
-      malformed_timeline/
-      inconsistent_mirrors/
-      unknown_schema/
-      unsupported_features/
-
-Synthetic fixtures verify parser behavior.
-
-They do not independently prove CapCut
-runtime compatibility.
+Não analisar todos os projetos
+desnecessariamente.
 
 ---
 
-## 26. Test strategy
+## 18. Segurança essencial
 
-### 26.1. Unit tests
+Todas as funcionalidades desta atividade
+deverão ser somente leitura.
 
-Test:
+Garantir:
 
-- Domain model validation.
-- Project discovery.
-- Project selection.
-- Duplicate names.
-- Duplicate identifiers.
-- Metadata parsing.
-- Timeline parsing.
-- Schema recognition.
-- Temporal normalization.
-- Media reference resolution.
-- Missing files.
-- Permission errors.
-- Feature detection.
-- Capability classification.
-- Fingerprint generation.
-- Error handling.
+- Nenhuma alteração de mídias originais.
+- Nenhuma alteração de projetos CapCut.
+- Nenhuma alteração de arquivos da timeline.
+- Nenhum encerramento automático do CapCut.
+- Nenhuma escrita em formatos desconhecidos.
+- Nenhum envio de dados para serviços externos.
+- Nenhum arquivo operacional gravado dentro
+  dos diretórios protegidos dos projetos.
 
-### 26.2. Contract tests
+Logs e resultados persistidos deverão
+permanecer no workspace da aplicação.
 
-Validate:
+O conteúdo dos arquivos do CapCut deverá
+ser tratado como dados, nunca como comandos
+ou instruções executáveis.
 
-- ProjectReference serialization.
-- MediaAsset serialization.
-- TimelineSnapshot serialization.
-- ProjectSnapshot serialization.
-- CapabilityReport serialization.
-- Generic reader interface.
-- JSON output stability.
-- Schema versioning.
+Não implementar um sistema avançado
+de segurança nesta atividade.
 
-### 26.3. Integration tests
-
-Use disposable fixtures.
-
-Validate:
-
-- Real filesystem discovery.
-- Reading supported project structures.
-- Consistency between mirrored files.
-- Normalized timeline values.
-- Media reference resolution.
-- Project state preservation.
-
-Explicitly mark tests requiring
-real CapCut installation.
-
-### 26.4. Read-only safety tests
-
-Calculate a complete file inventory
-and hashes before executing:
-
-- projects
-- inspect
-- snapshot
-- capabilities
-
-Calculate the inventory and hashes
-again afterward.
-
-Assert that:
-
-- No project files changed.
-- No project files were created.
-- No project files were removed.
-- No media files changed.
-- No CapCut processes were terminated.
-
-Test the actual application boundaries,
-not only an internal helper.
-
-Test unsafe workspace and logging paths.
-
-### 26.5. Concurrency tests
-
-Simulate project changes during a read.
-
-Validate detection of:
-
-- Changed metadata.
-- Changed timeline content.
-- Missing files during inspection.
-- Divergent mirrors.
-- Invalidated fingerprints.
-
-Never return a verified snapshot assembled
-from inconsistent project states.
+Implementar as proteções necessárias para
+garantir o comportamento somente leitura.
 
 ---
 
-## 27. Minimum test matrix
+## 19. Backup e recuperação
 
-| ID | Scenario | Expected result |
-|---|---|---|
-| TC-001 | Valid project directory | Discover projects |
-| TC-002 | Empty directory | Empty result |
-| TC-003 | Missing directory | Controlled error |
-| TC-004 | Permission denied | Controlled diagnostic |
-| TC-005 | Duplicate project names | Ambiguity error |
-| TC-006 | Unique project ID | Correct selection |
-| TC-007 | Unknown project ID | Not found |
-| TC-008 | Unicode project name | Correct discovery |
-| TC-009 | Path containing spaces | Correct resolution |
-| TC-010 | Invalid JSON metadata | Diagnostic |
-| TC-011 | Missing timeline file | Incomplete inspection |
-| TC-012 | Unknown schema | Unsupported or unverified |
-| TC-013 | Valid single clip | Valid normalized snapshot |
-| TC-014 | Trimmed clip | Correct source coordinates |
-| TC-015 | Multiple simple segments | Correct normalization |
-| TC-016 | Missing media | Explicit missing reference |
-| TC-017 | Duplicate segment IDs | Integrity warning/error |
-| TC-018 | Invalid temporal values | Validation error |
-| TC-019 | Multiple tracks | Detect feature |
-| TC-020 | Captions present | Detect incompatibility |
-| TC-021 | Effects present | Detect or mark unverified |
-| TC-022 | Speed change | Detect incompatibility |
-| TC-023 | Existing timeline gap | Report without mutation |
-| TC-024 | Overlapping segments | Report without mutation |
-| TC-025 | Inconsistent mirrors | Block verified snapshot |
-| TC-026 | Stable project state | Stable fingerprint |
-| TC-027 | Changed timeline | Different fingerprint |
-| TC-028 | Concurrent modification | Controlled conflict |
-| TC-029 | Project inspected | Source hashes unchanged |
-| TC-030 | JSON CLI output | Valid structured JSON |
-| TC-031 | Unsafe path traversal | Block access |
-| TC-032 | Unsafe workspace overlap | Block writes |
-| TC-033 | Missing local.toml | Unit tests still pass |
-| TC-034 | CapCut not installed | Unit tests still pass |
-| TC-035 | Production write capability | Unavailable |
-| TC-036 | Live editing capability | NOT_VERIFIED |
+Não implementar um sistema de backup
+nesta atividade, pois nenhuma funcionalidade
+de produção realizará escrita.
 
-Expand the matrix when actual schema
-behavior reveals additional risks.
+Preservar os backups experimentais
+criados anteriormente.
+
+A validação de restauração que ficou
+pendente na TASK-001.1 poderá ser
+realizada quando implementarmos
+a escrita da timeline.
+
+A estratégia futura deverá ser simples:
+
+- Criar uma cópia dos arquivos de estado
+  necessários antes da edição.
+- Preservar a mídia original.
+- Permitir recuperação básica em caso de falha.
+
+Não implementar gerenciamento avançado
+de backups ou histórico de versões.
+
+A recuperação deverá ser comprovada antes
+de habilitar escrita em projetos reais.
 
 ---
 
-## 28. Quality targets
+## 20. Testes durante o desenvolvimento
 
-Preserve or improve the quality level
-achieved in TASK-001.1.
+Os testes existem exclusivamente para
+validar o desenvolvimento.
 
-Targets:
+Não fazem parte da utilização normal
+do AI Video Editor.
 
-- Overall branch coverage >= 85%.
-- Critical parsing and validation >= 90%.
-- All relevant unit tests passing.
-- Ruff check passing.
-- Ruff format check passing.
-- Mypy strict passing.
-- No environment-dependent unit tests.
-- No unsafe project writes.
+Não executar testes quando:
 
-Coverage is not a substitute for
-behavioral assertions.
+- Um usuário solicitar uma edição.
+- Um agente chamar uma ferramenta.
+- Uma skill for utilizada.
+- O MCP executar uma capacidade.
+- O usuário solicitar a leitura de um projeto.
 
-Do not artificially exclude new modules
-to preserve coverage percentages.
+Durante esta atividade, testar somente
+os comportamentos relevantes.
+
+Cenários essenciais:
+
+1. Localizar um projeto válido.
+2. Tratar projeto inexistente.
+3. Tratar nomes duplicados.
+4. Ler uma timeline válida.
+5. Identificar os arquivos de mídia.
+6. Identificar mídia inexistente.
+7. Interpretar corretamente os timestamps.
+8. Tratar formatos desconhecidos.
+9. Tratar dados inconsistentes.
+10. Confirmar que a leitura não altera arquivos.
+11. Validar a saída JSON.
+12. Validar os erros mais relevantes.
+
+Corrigir testes antigos que falharem
+por causa de configurações específicas
+da máquina, quando necessário.
+
+Não realizar uma reestruturação completa
+da suíte de testes apenas para aumentar
+percentuais de cobertura.
+
+Não estabelecer metas arbitrárias
+de cobertura nesta atividade.
+
+Preservar os testes úteis existentes.
 
 ---
 
-## 29. Acceptance criteria
+## 21. Validação funcional
 
-### CA-001 — Project discovery
+Utilizar os projetos descartáveis
+criados durante a TASK-001.1.
 
-Given a valid configured CapCut project root
+Preferencialmente:
 
-When the projects command is executed
+- AI_EDITOR_TEST_001
+- AI_EDITOR_TEST_001-copy
 
-Then valid projects shall be listed with
-their names and identifiers.
-
-### CA-002 — Ambiguous project names
-
-Given multiple projects with the same name
-
-When a project is selected by name
-
-Then the operation shall report ambiguity.
-
-And shall not select a project arbitrarily.
-
-### CA-003 — Metadata inspection
-
-Given a project using a supported structure
-
-When inspect is executed
-
-Then identity and relevant metadata shall
-be returned in a structured format.
-
-### CA-004 — Timeline normalization
-
-Given a supported single-clip project
-
-When snapshot is executed
-
-Then its timeline shall be represented
-using generic normalized models.
-
-### CA-005 — Source coordinates
-
-Given a previously trimmed clip
-
-When the timeline is normalized
-
-Then the source interval shall remain
-distinct from its timeline placement.
-
-### CA-006 — Media references
-
-Given a project containing media references
-
-When it is inspected
-
-Then each supported reference shall
-identify the corresponding asset.
-
-### CA-007 — Unknown features
-
-Given a project containing unsupported
-or unknown structures
-
-When inspection is executed
-
-Then these structures shall be identified
-or explicitly marked as unverified.
-
-### CA-008 — Unknown schema
-
-Given an unknown project schema
-
-When full normalization is requested
-
-Then the application shall not claim
-a verified normalized snapshot.
-
-### CA-009 — Mirrored files
-
-Given inconsistent mirrored timeline data
-
-When the project is read
-
-Then the inconsistency shall be reported.
-
-### CA-010 — Fingerprint
-
-Given an unchanged supported project
-
-When its fingerprint is calculated twice
-
-Then both fingerprints shall match.
-
-### CA-011 — State changes
-
-Given a relevant project modification
-
-When the fingerprint is recalculated
-
-Then the changed state shall be detected.
-
-### CA-012 — Read-only operation
-
-Given a disposable project
-
-When discovery and inspection commands
-are executed
-
-Then all original project files shall
-remain unchanged.
-
-### CA-013 — Capability reporting
-
-Given the current software implementation
-
-When capabilities is executed
-
-Then only implemented and verified
-capabilities shall be marked available.
-
-### CA-014 — No production writing
-
-Given the completion of TASK-002
-
-When the integration is inspected
-
-Then production timeline writing shall
-remain unimplemented and unavailable.
-
-### CA-015 — Portable tests
-
-Given a fresh checkout without local.toml,
-CapCut or FFmpeg
-
-When unit tests are executed
-
-Then unit tests shall not fail due to
-machine-specific dependencies.
-
-### CA-016 — JSON integration
-
-Given any supported read-only command
-
-When --json is supplied
-
-Then its stdout shall contain valid
-structured JSON.
-
----
-
-## 30. Implementation phases
-
-### Phase A — Residual fixes
-
-- [ ] Review audit findings.
-- [ ] Isolate machine-dependent tests.
-- [ ] Validate portable configuration.
-- [ ] Validate uv reproducibility.
-- [ ] Complete disposable restoration test.
-- [ ] Update relevant documentation.
-
-### Phase B — Generic domain contracts
-
-- [ ] ProjectReference.
-- [ ] ProjectSelector.
-- [ ] MediaAsset.
-- [ ] TimelineSegment.
-- [ ] TimelineTrack.
-- [ ] TimelineSnapshot.
-- [ ] ProjectSnapshot.
-- [ ] CapabilityReport.
-- [ ] Compatibility models.
-- [ ] Generic reader interface.
-
-### Phase C — CapCut discovery
-
-- [ ] Project directory resolution.
-- [ ] Candidate enumeration.
-- [ ] Metadata discovery.
-- [ ] Name and ID extraction.
-- [ ] Project selection.
-- [ ] Ambiguity handling.
-
-### Phase D — Schema and project reader
-
-- [ ] Inspect local POC evidence.
-- [ ] Document observed schema.
-- [ ] Implement schema recognition.
-- [ ] Read metadata.
-- [ ] Read root timeline.
-- [ ] Read relevant nested timelines.
-- [ ] Validate mirror consistency.
-- [ ] Normalize media assets.
-- [ ] Normalize tracks and segments.
-
-### Phase E — Compatibility and integrity
-
-- [ ] Feature detection.
-- [ ] Compatibility reporting.
-- [ ] Capability reporting.
-- [ ] Project fingerprinting.
-- [ ] Concurrent read detection.
-- [ ] Read-only safety validation.
-
-### Phase F — CLI integration
-
-- [ ] projects.
-- [ ] inspect.
-- [ ] snapshot.
-- [ ] capabilities.
-- [ ] JSON output.
-- [ ] Doctor integration.
-- [ ] Error handling.
-- [ ] Operation logging.
-
-### Phase G — Quality and documentation
-
-- [ ] Sanitized fixtures.
-- [ ] Unit tests.
-- [ ] Contract tests.
-- [ ] Integration tests.
-- [ ] Safety tests.
-- [ ] Coverage.
-- [ ] Ruff.
-- [ ] Mypy.
-- [ ] Documentation.
-- [ ] Completion report.
-
----
-
-## 31. Required documentation
-
-Update:
-
-- README.md
-- AGENTS.md, when needed
-- docs/architecture.md
-- docs/development.md
-- docs/compatibility.md
-
-Create:
-
-    docs/research/capcut-project-schema.md
-
-Document:
-
-- Verified schema characteristics.
-- Relevant project files.
-- Root and nested timeline relationships.
-- Metadata fields.
-- Material reference mappings.
-- Segment mappings.
-- Temporal units.
-- Unsupported structures.
-- Version limitations.
-- Evidence sources.
-
-Create:
-
-    docs/contracts/project-snapshot.md
-
-Document:
-
-- Generic project models.
-- Timeline coordinate semantics.
-- Media asset references.
-- JSON examples.
-- Capability statuses.
-- Compatibility semantics.
-
-Create ADRs for consequential decisions.
-
-Do not mark unverified assumptions as
-accepted technical facts.
-
----
-
-## 32. Required quality commands
-
-Execute using the available managed
-Python environment:
-
-    uv sync --locked
-    uv run ruff check .
-    uv run ruff format --check .
-    uv run mypy src
-    uv run pytest
-    uv run pytest --cov=video_editor --cov-branch --cov-report=term-missing
-
-Validate the CLI:
-
-    uv run video-editor version
-
-    uv run video-editor doctor
-
-    uv run video-editor projects
-
-    uv run video-editor projects --json
-
-    uv run video-editor inspect --project "AI_EDITOR_TEST_001"
-
-    uv run video-editor snapshot --project "AI_EDITOR_TEST_001" --json
-
-    uv run video-editor capabilities --json
-
-Adapt project selectors to the actual
-disposable fixture identifiers.
-
-Do not test project-specific commands
-against an unrelated production project.
-
-Record actual command results.
-
----
-
-## 33. Completion report
-
-Create:
-
-    docs/tasks/TASK-002-REPORT.md
-
-Required sections:
-
-1. Summary.
-2. Initial baseline.
-3. Residual audit fixes.
-4. Architecture changes.
-5. Files created.
-6. Files modified.
-7. Generic contracts.
-8. CapCut schema findings.
-9. Discovery implementation.
-10. Project reader implementation.
-11. Timeline normalization.
-12. Compatibility handling.
-13. Fingerprinting.
-14. CLI capabilities.
-15. Security verification.
-16. Commands executed.
-17. Test results.
-18. Coverage.
-19. Static analysis.
-20. Restore validation.
-21. Environment reproducibility.
-22. Known limitations.
-23. Blockers.
-24. Recommended next task.
-25. Final status.
-
-Clearly distinguish:
-
-- Implemented.
-- Tested.
-- Validated in real environment.
-- Pending manual validation.
-- Not implemented.
-- Unsupported.
-- Blocked.
-
-Report the current Git commit or
-working-tree state.
-
-Do not commit or push automatically
-without user authorization.
-
----
-
-## 34. Definition of Done
-
-### Residual corrections
-
-- [ ] Machine-independent unit tests.
-- [ ] Local configuration isolation.
-- [ ] uv reproducibility validated.
-- [ ] Restoration validated or separately
-      documented as pending.
-- [ ] Documentation inconsistencies corrected.
-
-### Project integration
-
-- [ ] Generic project models.
-- [ ] Generic timeline models.
-- [ ] Generic media models.
-- [ ] Reader interface.
-- [ ] Project discovery.
-- [ ] Project selection.
-- [ ] Metadata reader.
-- [ ] Supported schema handler.
-- [ ] Timeline reader.
-- [ ] Media reference resolution.
-- [ ] Feature detection.
-- [ ] Compatibility evaluation.
-- [ ] Capability reporting.
-- [ ] Fingerprinting.
-
-### CLI
-
-- [ ] projects command.
-- [ ] inspect command.
-- [ ] snapshot command.
-- [ ] capabilities command.
-- [ ] Structured JSON output.
-- [ ] Updated doctor diagnostics.
-
-### Safety and quality
-
-- [ ] Read-only project operations verified.
-- [ ] Original project hashes preserved.
-- [ ] Original media preserved.
-- [ ] Unknown schemas handled safely.
-- [ ] Concurrent modifications detected.
-- [ ] Automated tests passed.
-- [ ] Quality checks passed.
-- [ ] Coverage targets achieved.
-
-### Documentation
-
-- [ ] Observed CapCut schema documented.
-- [ ] ProjectSnapshot contract documented.
-- [ ] Compatibility matrix updated.
-- [ ] Actual capabilities documented.
-- [ ] Completion report created.
-- [ ] Limitations documented.
-
-Production writing remains unavailable.
-
-Do not advance automatically to TASK-003.
-
----
-
-## 35. Expected final result
-
-After TASK-002, a user should be able to run:
+Executar:
 
     video-editor projects
 
-Select an existing project and execute:
+    video-editor inspect --project "AI_EDITOR_TEST_001"
 
-    video-editor inspect --project "My Video"
+    video-editor inspect --project "AI_EDITOR_TEST_001-copy"
 
-The engine shall identify:
+    video-editor inspect --project "AI_EDITOR_TEST_001" --json
 
-- The project.
-- Its timeline.
-- Its tracks.
-- Its segments.
-- Its media assets.
-- Its relevant temporal coordinates.
-- Its detected features.
-- Its compatibility limitations.
+Comparar os resultados com as
+informações registradas no Technical Spike.
 
-The user or future AI agent shall also
-be able to request:
+Resultados esperados, caso os projetos
+permaneçam no estado anteriormente validado:
 
-    video-editor snapshot --project "My Video" --json
+Projeto original:
 
-and receive a normalized structured
-representation of the project.
+- Um segmento.
+- Duração aproximada de 98.766666 segundos.
 
-All these operations must leave the
-CapCut project unchanged.
+Projeto editado:
 
-This implementation will establish the
-foundation for TASK-003, where FFmpeg and
-FFprobe media-processing capabilities
-will be integrated with these project
-and media references.
+- Dois segmentos.
+- Duração aproximada de 95.766666 segundos.
+- Ambos referenciando a mídia original.
+- Coordenadas de origem diferentes.
+- Coordenadas de destino contíguas.
+
+Caso os projetos tenham sido alterados
+desde a prova de conceito, utilizar
+seu estado atual como referência.
+
+Não alterar os projetos para forçar
+correspondência com valores anteriores.
+
+Registrar as diferenças encontradas.
+
+---
+
+## 22. Exemplo de resultado esperado
+
+O comando:
+
+    video-editor inspect --project "AI_EDITOR_TEST_001-copy" --json
+
+Deverá produzir uma estrutura semelhante a:
+
+    {
+      "status": "success",
+      "schema_version": "1.0",
+      "project": {
+        "project_name": "AI_EDITOR_TEST_001-copy",
+        "editor": "capcut",
+        "duration_us": 95766666
+      },
+      "media_assets": [
+        {
+          "asset_id": "media-001",
+          "media_type": "video",
+          "file_path": "<local-video-path>",
+          "exists": true
+        }
+      ],
+      "tracks": [
+        {
+          "track_type": "video",
+          "segments": [
+            {
+              "segment_id": "segment-001",
+              "asset_id": "media-001",
+              "source_start_us": 0,
+              "source_duration_us": 5000000,
+              "timeline_start_us": 0,
+              "timeline_duration_us": 5000000
+            },
+            {
+              "segment_id": "segment-002",
+              "asset_id": "media-001",
+              "source_start_us": 8000000,
+              "source_duration_us": 90766666,
+              "timeline_start_us": 5000000,
+              "timeline_duration_us": 90766666
+            }
+          ]
+        }
+      ],
+      "compatibility": {
+        "read": "AVAILABLE",
+        "write": "NOT_IMPLEMENTED",
+        "live": "NOT_VERIFIED"
+      },
+      "warnings": []
+    }
+
+Esse JSON é um exemplo de contrato,
+não uma obrigação de reproduzir
+identificadores ou caminhos fictícios.
+
+Retornar sempre informações reais.
+
+Manter os resultados compactos e úteis
+para futuros agentes.
+
+---
+
+## 23. Critérios de aceitação
+
+A atividade será considerada concluída quando:
+
+- [ ] O sistema localizar projetos existentes.
+- [ ] O usuário conseguir selecionar um projeto.
+- [ ] Os metadados forem interpretados.
+- [ ] A timeline for interpretada.
+- [ ] As trilhas forem identificadas.
+- [ ] Os segmentos forem identificados.
+- [ ] Os arquivos de mídia forem identificados.
+- [ ] Os intervalos de origem estiverem corretos.
+- [ ] Os intervalos da timeline estiverem corretos.
+- [ ] A saída JSON estiver funcional.
+- [ ] Erros forem reportados corretamente.
+- [ ] Estruturas incompatíveis forem identificadas.
+- [ ] Nenhum arquivo original for alterado.
+- [ ] Os projetos descartáveis forem
+      inspecionados com sucesso.
+- [ ] Os testes essenciais de desenvolvimento
+      estiverem aprovados.
+- [ ] A documentação estiver atualizada.
+
+Não exigir suporte a versões do CapCut
+que ainda não foram investigadas.
+
+Não exigir suporte a recursos avançados
+fora do escopo do MVP.
+
+---
+
+## 24. Documentação
+
+Atualizar de forma objetiva:
+
+- README.md
+- docs/architecture.md
+- docs/compatibility.md
+
+Criar:
+
+    docs/research/capcut-project-schema.md
+
+Documentar apenas as informações técnicas
+necessárias para compreender o formato
+validado e dar continuidade ao desenvolvimento.
+
+Não duplicar documentação existente.
+
+Atualizar o AGENTS.md somente quando
+houver uma nova decisão transversal
+que realmente precise ser registrada.
+
+Preservar as diretrizes de desenvolvimento
+recentemente adicionadas pelo usuário.
+
+Não publicar configurações locais,
+caminhos privados ou mídias pessoais.
+
+---
+
+## 25. Relatório de conclusão
+
+Criar:
+
+    docs/tasks/TASK-002-REPORT.md
+
+O relatório deverá ser objetivo e conter:
+
+1. Resumo das funcionalidades implementadas.
+2. Arquivos criados ou modificados.
+3. Capacidades disponíveis.
+4. Resultado da inspeção dos projetos reais
+   descartáveis.
+5. Exemplo de saída JSON.
+6. Testes executados e resultados.
+7. Problemas encontrados.
+8. Limitações conhecidas.
+9. Validações manuais pendentes.
+10. Estado final da atividade.
+
+Não gerar relatórios excessivamente extensos.
+
+Registrar detalhes suficientes para
+permitir revisão e continuidade.
+
+Não declarar funcionalidades aprovadas
+quando não houver evidência de execução.
+
+---
+
+## 26. Ordem de implementação
+
+1. Ler as instruções locais.
+2. Inspecionar a implementação existente.
+3. Revisar a prova de conceito.
+4. Implementar descoberta de projetos.
+5. Implementar modelos genéricos.
+6. Implementar leitura da timeline.
+7. Resolver referências de mídia.
+8. Implementar validação básica.
+9. Integrar comandos CLI.
+10. Executar validações relevantes.
+11. Atualizar a documentação.
+12. Gerar o relatório final.
+
+Priorizar uma implementação funcional
+de ponta a ponta.
+
+Evitar refatorações que não contribuam
+diretamente para o objetivo da atividade.
+
+---
+
+## 27. Preparação para TASK-003
+
+Ao finalizar a TASK-002, o motor deverá
+conseguir fornecer ao próximo módulo:
+
+- Caminho do arquivo de vídeo original.
+- Identificador da mídia.
+- Identificador do segmento.
+- Início do intervalo utilizado.
+- Duração do intervalo utilizado.
+- Posição do segmento na timeline.
+- Informações de compatibilidade.
+- Identificação do projeto.
+
+A TASK-003 utilizará esses dados para
+implementar o processamento de áudio
+com FFmpeg e FFprobe e detectar silêncios.
+
+Não iniciar essa implementação
+automaticamente.
 
 ---
 

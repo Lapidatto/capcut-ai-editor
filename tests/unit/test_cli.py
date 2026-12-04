@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.helpers.capcut import copy_project, tree_hashes
 from typer.testing import CliRunner
 
 from video_editor.application import doctor as doctor_module
@@ -124,3 +125,100 @@ def test_doctor_invalid_custom_config_returns_clear_error(
     result = runner.invoke(app, ["doctor", "--config", str(custom)])
     assert result.exit_code == 2
     assert "execution_mode" in result.stderr
+
+
+def test_projects_and_inspect_json_read_disposable_capcut_project(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "drafts"
+    project = copy_project(root, "copy with spaces")
+    config = _write_isolated_config(tmp_path)
+    before = tree_hashes(project)
+
+    listed = runner.invoke(
+        app,
+        [
+            "projects",
+            "--json",
+            "--config",
+            str(config),
+            "--capcut-projects-dir",
+            str(root),
+        ],
+    )
+    inspected = runner.invoke(
+        app,
+        [
+            "inspect",
+            "--project",
+            "Synthetic Single Clip",
+            "--json",
+            "--config",
+            str(config),
+            "--capcut-projects-dir",
+            str(root),
+        ],
+    )
+    after = tree_hashes(project)
+
+    assert listed.exit_code == 0
+    assert json.loads(listed.stdout)[0]["project_name"] == "Synthetic Single Clip"
+    assert inspected.exit_code == 0
+    snapshot = json.loads(inspected.stdout)
+    assert snapshot["timeline"]["duration_us"] == 3_000_000
+    assert snapshot["timeline"]["segment_count"] == 1
+    assert tree_hashes(project) == before == after
+
+
+def test_inspect_json_returns_stable_error_code_and_clean_json(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "drafts"
+    root.mkdir()
+    config = _write_isolated_config(tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "inspect",
+            "--project",
+            "missing-project",
+            "--json",
+            "--config",
+            str(config),
+            "--capcut-projects-dir",
+            str(root),
+        ],
+    )
+
+    payload = json.loads(result.stdout)
+    assert result.exit_code == 2
+    assert payload["status"] == "error"
+    assert payload["error_code"] == "PROJECT_NOT_FOUND"
+    assert payload["operation_id"]
+    assert "Traceback" not in result.stderr
+
+
+def test_inspect_json_rejects_multiple_selectors_with_stable_code(tmp_path: Path) -> None:
+    root = tmp_path / "drafts"
+    root.mkdir()
+    config = _write_isolated_config(tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "inspect",
+            "--project",
+            "name",
+            "--project-id",
+            "id",
+            "--json",
+            "--config",
+            str(config),
+            "--capcut-projects-dir",
+            str(root),
+        ],
+    )
+
+    assert result.exit_code == 2
+    assert json.loads(result.stdout)["error_code"] == "INVALID_PROJECT_REFERENCE"
