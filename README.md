@@ -64,7 +64,27 @@ uv run video-editor doctor --json
 ```
 
 The CLI also provides `projects`, `inspect`, `snapshot`, `capabilities`,
-`probe-media`, `analyze-silence`, `plan-cuts`, and `apply-cuts`. Explicit
+`probe-media`, `analyze-silence`, `plan-cuts`, `apply-cuts`, and
+`remove-silence`. The unified command can preview a silence-removal operation
+or carry it through to the existing guarded CapCut writer:
+
+```powershell
+uv run video-editor remove-silence --project "Project name" --dry-run --json
+uv run video-editor remove-silence --project "Project name" --json
+```
+
+Choose one project selector (`--project`, `--project-id`, or `--project-path`).
+Optional controls are `--profile conservative|balanced|dynamic`, `--threshold`
+(dBFS), `--min-silence`, `--padding-before`, and `--padding-after` (seconds),
+`--audio-stream-index`, `--max-removal-ratio` (0.1–0.7), `--timeout`, tool
+overrides, `--dry-run`, and `--json`. The default profile is balanced. A successful
+write reports removed duration, cuts, segment counts, backup ID, and structural
+validation. No detected or removable silence returns `NO_CHANGES` without a
+backup. Silencedetect is an amplitude heuristic; inspect the preview and final
+result. Product writer compatibility remains `NOT_VERIFIED` pending user checks
+in CapCut; use only an eligible project and close CapCut before applying.
+
+Explicit
 `--remove` values are `start:end` seconds measured against the original
 timeline; repeated options accept multiple intervals. Plans are JSON files and
 must be applied to the same project fingerprint and media identity. A backup
@@ -75,9 +95,11 @@ the command returns `RECOVERY_REQUIRED` and preserves the backup. See the
 [schema observations](docs/research/capcut-project-schema.md), and
 [compatibility notes](docs/compatibility.md).
 
-## Testing
+## Validation
 
-Tests are divided by unit, integration, contract, and end-to-end markers. Unit tests do not require CapCut or FFmpeg; local integration checks use generated media and disposable projects.
+The user performs functional validation on projects they select. Automated tests
+and quality tools are not part of ordinary implementation or runtime use; see
+`AGENTS.md` for the current development policy.
 
 ## CapCut Compatibility
 
@@ -89,10 +111,10 @@ Original media and CapCut project files must remain untouched by diagnostics and
 
 ## Configuration
 
-Configuration layers merge in this order (later values override earlier ones): bundled `config/default.toml`, ignored machine-local `config/local.toml`, optional `--config` TOML, environment variables, then explicit CLI options. Supported environment overrides include `VIDEO_EDITOR_WORKSPACE`, `CAPCUT_PROJECTS_DIR`, `CAPCUT_VERSION`, `FFMPEG_PATH`, and `FFPROBE_PATH`. Relative paths resolve from the current working directory. The `doctor` command accepts matching explicit overrides. See [docs/development.md](docs/development.md).
+Configuration layers merge in this order (later values override earlier ones): bundled `config/default.toml`, ignored machine-local `config/local.toml`, optional `--config` TOML, environment variables, then explicit CLI options. Supported environment overrides include `VIDEO_EDITOR_WORKSPACE`, `CAPCUT_PROJECTS_DIR`, `CAPCUT_VERSION`, `FFMPEG_PATH`, and `FFPROBE_PATH`. If no projects folder is configured, discovery checks the modern CapCut drafts folder and the legacy `CapCut Drafts` folder for local projects. Relative configured paths resolve from the current working directory. The `doctor` command accepts matching explicit overrides. See [docs/development.md](docs/development.md).
 
 The local configuration may identify the installed CapCut version. This is a user-reported value unless independently read from the application; it does not establish adapter compatibility.
 
 ## Project Status
 
-TASK-001, TASK-001.1, TASK-002, and TASK-003 are implemented. TASK-004's generic planner, offline writer, backup, recovery, and CLI are implemented and structurally validated on disposable copies; manual CapCut validation remains pending. TASK-005 has not started. See the [TASK-001.1 report](docs/tasks/TASK-001.1-REPORT.md), [TASK-002 report](docs/tasks/TASK-002-REPORT.md), [TASK-003 report](docs/tasks/TASK-003-REPORT.md), [TASK-004 report](docs/tasks/TASK-004-REPORT.md), [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
+TASK-001 through TASK-004.1 are implemented; CapCut product-writer validation remains pending. TASK-005's unified silence-removal command is implemented and pending user validation. See the [TASK-005 report](docs/tasks/TASK-005-REPORT.md), prior task reports, [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).

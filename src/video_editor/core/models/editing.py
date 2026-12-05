@@ -119,3 +119,33 @@ class EditOperationResult(EditingModel):
     error_code: str | None = None
     message: str | None = None
     warnings: list[str] = Field(default_factory=list)
+
+
+class SilenceRemovalResult(EditingModel):
+    """Compact result for the unified silence-removal application use case."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    operation: Literal["remove_silence"] = "remove_silence"
+    operation_id: UUID
+    status: Literal["SUCCESS", "NO_CHANGES", "DRY_RUN"]
+    project_id: str
+    project_name: str
+    profile: str
+    original_duration_us: int = Field(ge=0)
+    final_duration_us: int = Field(ge=0)
+    detected_silences: int = Field(ge=0)
+    mapped_silences: int = Field(ge=0)
+    planned_cuts: int = Field(ge=0)
+    cuts_applied: int = Field(ge=0)
+    removed_duration_us: int = Field(ge=0)
+    segments_before: int = Field(ge=0)
+    segments_after: int = Field(ge=0)
+    backup_id: str | None = None
+    structural_validation: Literal["PASSED", "NOT_PERFORMED"]
+    project_changed: bool = False
+    recovered: bool = False
+    recovery_available: bool = False
+    no_changes_reason: Literal["NO_SILENCE_DETECTED", "NO_REMOVABLE_INTERVAL"] | None = None
+    stage_durations_ms: dict[str, int] = Field(default_factory=dict)
+    total_duration_ms: int = Field(ge=0)
+    warnings: list[str] = Field(default_factory=list)

@@ -20,11 +20,30 @@ CONTENT_FILE = "draft_content.json"
 
 
 def default_projects_directory() -> Path | None:
-    """Return the conventional Windows drafts root as a candidate only."""
+    """Find a populated CapCut drafts root among known local layouts."""
     local_app_data = os.environ.get("LOCALAPPDATA")
     if not local_app_data:
         return None
-    return Path(local_app_data) / "CapCut" / "User Data" / "Projects" / "com.lveditor.draft"
+    app_data = Path(local_app_data) / "CapCut"
+    candidates = (
+        app_data / "User Data" / "Projects" / "com.lveditor.draft",
+        app_data / "CapCut Drafts",
+    )
+    for candidate in candidates:
+        try:
+            with os.scandir(candidate) as entries:
+                for entry in entries:
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    if (Path(entry.path) / META_FILE).is_file() or (
+                        Path(entry.path) / CONTENT_FILE
+                    ).is_file():
+                        return candidate
+        except OSError:
+            continue
+    # Preserve the documented modern location as the diagnostic fallback when
+    # neither known layout currently contains a recognizable draft.
+    return candidates[0]
 
 
 def effective_projects_directory(configured: Path | None) -> Path | None:

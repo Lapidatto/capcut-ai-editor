@@ -275,6 +275,29 @@ def analyze_project_silence(
 ) -> SilenceAnalysisResult:
     selected_configuration = configuration or build_detection_config()
     snapshot = inspect_project(reader, selector)
+    return analyze_project_snapshot_silence(
+        reader,
+        snapshot,
+        ffmpeg_executable=ffmpeg_executable,
+        ffprobe_executable=ffprobe_executable,
+        timeout_seconds=timeout_seconds,
+        audio_stream_index=audio_stream_index,
+        configuration=selected_configuration,
+    )
+
+
+def analyze_project_snapshot_silence(
+    reader: ProjectReader,
+    snapshot: ProjectSnapshot,
+    *,
+    ffmpeg_executable: str = "ffmpeg",
+    ffprobe_executable: str = "ffprobe",
+    timeout_seconds: float = 3600,
+    audio_stream_index: int | None = None,
+    configuration: SilenceDetectionConfig | None = None,
+) -> SilenceAnalysisResult:
+    """Analyze a previously inspected project snapshot without rediscovery."""
+    selected_configuration = configuration or build_detection_config()
     asset_path, segments = _validate_snapshot(snapshot)
     probe = probe_media(
         asset_path,

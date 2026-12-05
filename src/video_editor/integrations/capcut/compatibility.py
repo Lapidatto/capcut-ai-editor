@@ -81,6 +81,18 @@ def capability_report(
                 constraints=["Only validated single-video-track, 1x projects are supported."],
             ),
             CapabilityResult(
+                capability_name="remove_silence",
+                status="NOT_VERIFIED",
+                reason=(
+                    "The unified detect-map-plan-apply workflow is implemented; "
+                    "CapCut validation of project writes remains pending."
+                ),
+                constraints=[
+                    "Requires an eligible single-video-track project, operational FFmpeg/FFprobe, "
+                    "CapCut closed, and the writer's supported build and backup checks."
+                ],
+            ),
+            CapabilityResult(
                 capability_name="plan_cuts",
                 status="AVAILABLE" if schema_available else "BLOCKED",
                 reason="Generic original-coordinate cut planning is implemented.",

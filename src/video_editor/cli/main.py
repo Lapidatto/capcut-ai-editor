@@ -30,6 +30,7 @@ from video_editor.application.inspect_project import (
 )
 from video_editor.application.list_projects import list_projects
 from video_editor.application.plan_edit import plan_cuts_from_analysis, plan_explicit_cuts
+from video_editor.application.remove_silence import remove_silence as remove_silence_use_case
 from video_editor.audio.silence_detector import build_detection_config
 from video_editor.core import config as config_module
 from video_editor.core.config import SettingsOverrides, load_settings
@@ -487,7 +488,13 @@ def analyze_silence_command(
     )
 
 
-def _edit_error(exc: Exception, json_output: bool, *, operation: str = "apply_cuts") -> NoReturn:
+def _edit_error(
+    exc: Exception,
+    json_output: bool,
+    *,
+    operation: str = "apply_cuts",
+    stage: str | None = None,
+) -> NoReturn:
     mapping: dict[type[Exception], tuple[str, str, str, bool, bool, bool]] = {
         InvalidCutIntervalError: (
             "INVALID_CUT_INTERVAL",
@@ -646,10 +653,12 @@ def _edit_error(exc: Exception, json_output: bool, *, operation: str = "apply_cu
         if isinstance(exc, error_type):
             code, message, status, changed, recovered, backup_available = details
             break
-    operation_id = str(uuid4())
+    operation_id = getattr(exc, "silence_removal_operation_id", str(uuid4()))
     logging.getLogger("video_editor.cli").error(
-        "operation_id=%s operation=apply_cuts status=%s error_code=%s error_type=%s detail=%s",
+        "operation_id=%s operation=%s stage=%s status=%s error_code=%s error_type=%s detail=%s",
         operation_id,
+        operation,
+        stage or "UNKNOWN",
         status,
         code,
         type(exc).__name__,
@@ -665,11 +674,73 @@ def _edit_error(exc: Exception, json_output: bool, *, operation: str = "apply_cu
         "recovered": recovered,
         "recovery_available": backup_available,
     }
+    if stage is not None:
+        payload["stage"] = stage
     if json_output:
         typer.echo(json.dumps(payload, ensure_ascii=False))
     else:
         stderr_console.print(f"[red]{code}:[/red] {message} operation_id={operation_id}")
     raise typer.Exit(code=2) from exc
+
+
+@app.command("remove-silence")
+def remove_silence_command(
+    project: Annotated[str | None, typer.Option("--project", help="Select an exact project name.")] = None,
+    project_id: Annotated[str | None, typer.Option("--project-id")] = None,
+    project_path: Annotated[Path | None, typer.Option("--project-path")] = None,
+    profile: Annotated[str, typer.Option("--profile", help="conservative, balanced, or dynamic.")] = "balanced",
+    threshold: Annotated[Decimal | None, typer.Option("--threshold", help="Silence threshold in dBFS.")] = None,
+    min_silence: Annotated[Decimal | None, typer.Option("--min-silence", help="Minimum silence duration in seconds.")] = None,
+    padding_before: Annotated[Decimal | None, typer.Option("--padding-before", help="Keep this many seconds before detected silence.")] = None,
+    padding_after: Annotated[Decimal | None, typer.Option("--padding-after", help="Keep this many seconds after detected silence.")] = None,
+    audio_stream_index: Annotated[int | None, typer.Option("--audio-stream-index", min=0)] = None,
+    max_removal_ratio: Annotated[Decimal, typer.Option("--max-removal-ratio", min=0.1, max=0.7)] = Decimal("0.7"),
+    timeout: Annotated[float, typer.Option("--timeout", min=0.1, max=3600)] = 3600,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Validate and report without changing the project.")] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit structured JSON.")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    capcut_projects_dir: Annotated[Path | None, typer.Option("--capcut-projects-dir")] = None,
+    ffmpeg: Annotated[str | None, typer.Option("--ffmpeg")] = None,
+    ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
+) -> None:
+    """Detect silence, plan timeline removals, and apply them in one operation."""
+    stage = "CONFIGURATION"
+    try:
+        selector = _selector(project, project_id, project_path)
+        settings = load_settings(
+            config_path,
+            SettingsOverrides(
+                ffmpeg=ffmpeg,
+                ffprobe=ffprobe,
+                capcut_projects_directory=capcut_projects_dir,
+            ),
+        )
+        configure_logging(settings.logging.level, settings.logging.directory)
+        config = build_detection_config(
+            profile,
+            threshold_db=threshold,
+            min_silence_us=_seconds_to_microseconds(min_silence) if min_silence is not None else None,
+            padding_before_us=_seconds_to_microseconds(padding_before) if padding_before is not None else None,
+            padding_after_us=_seconds_to_microseconds(padding_after) if padding_after is not None else None,
+        )
+        reader = CapCutProjectReader(settings)
+        writer = CapCutProjectWriter(reader, settings)
+        result = remove_silence_use_case(
+            reader,
+            writer,
+            settings,
+            selector,
+            configuration=config,
+            timeout_seconds=timeout,
+            audio_stream_index=audio_stream_index,
+            max_removal_ratio=max_removal_ratio,
+            dry_run=dry_run,
+        )
+    except (VideoEditorError, ValueError, OSError) as exc:
+        stage = getattr(exc, "silence_removal_stage", stage)
+        _edit_error(exc, json_output, operation="remove_silence", stage=stage)
+    payload = result.model_dump_json(indent=2)
+    typer.echo(payload) if json_output else Console().print_json(payload)
 
 
 @app.command("plan-cuts")

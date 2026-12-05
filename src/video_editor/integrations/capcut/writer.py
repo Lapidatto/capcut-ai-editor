@@ -29,6 +29,7 @@ from video_editor.core.errors import (
     ProjectWriteError,
     RecoveryRequiredError,
 )
+from video_editor.core.models.audio import MediaProbeResult
 from video_editor.core.models.editing import CutPlan, EditOperationResult
 from video_editor.core.models.project import ProjectReference, ProjectSelector, ProjectSnapshot
 from video_editor.editing.cut_planner import create_cut_plan, media_identity
@@ -421,7 +422,7 @@ class CapCutProjectWriter:
         write_json_atomic(journal_path, journal)
 
     def _prepare(
-        self, plan: CutPlan
+        self, plan: CutPlan, media_probe: MediaProbeResult | None = None
     ) -> tuple[
         str,
         ProjectReference,
@@ -462,18 +463,25 @@ class CapCutProjectWriter:
         )
         if current_identity != plan.media_identity:
             raise MediaStateChangedError("The source media identity changed after planning.")
-        probe = probe_media(
-            assets[0].file_path,
-            executable=self.settings.tools.ffprobe.executable,
-        )
-        if probe.video_streams:
-            stream = probe.video_streams[0]
-            probe.video_streams[0].constant_frame_timing = has_constant_video_frame_timing(
+        probe = media_probe
+        if probe is not None:
+            if probe.media_path.resolve(strict=True) != current_identity.canonical_path:
+                raise InvalidCutPlanError("Cached media inspection does not match this project.")
+            if not probe.video_streams or probe.video_streams[0].constant_frame_timing is not True:
+                raise InvalidCutPlanError("Cached media inspection lacks verified frame timing.")
+        else:
+            probe = probe_media(
                 assets[0].file_path,
-                expected_frame_rate=stream.average_frame_rate,
-                timebase=stream.timebase,
                 executable=self.settings.tools.ffprobe.executable,
             )
+            if probe.video_streams:
+                stream = probe.video_streams[0]
+                probe.video_streams[0].constant_frame_timing = has_constant_video_frame_timing(
+                    assets[0].file_path,
+                    expected_frame_rate=stream.average_frame_rate,
+                    timebase=stream.timebase,
+                    executable=self.settings.tools.ffprobe.executable,
+                )
         rebuilt = create_cut_plan(
             snapshot,
             list(plan.remove_intervals),
@@ -507,7 +515,13 @@ class CapCutProjectWriter:
         _validate_staged(root_out, nested_out, metadata_out, plan, reference.project_path)
         return build, reference, snapshot, files, outputs, source_hashes
 
-    def apply(self, plan: CutPlan, *, dry_run: bool = False) -> EditOperationResult:
+    def apply(
+        self,
+        plan: CutPlan,
+        *,
+        dry_run: bool = False,
+        media_probe: MediaProbeResult | None = None,
+    ) -> EditOperationResult:
         if plan.status == "NO_CHANGES":
             return EditOperationResult(
                 status="NO_CHANGES",
@@ -525,9 +539,11 @@ class CapCutProjectWriter:
                 warnings=plan.warnings,
             )
         with _project_lock(self.workspace, plan.project_id):
-            return self._apply_locked(plan, dry_run=dry_run)
+            return self._apply_locked(plan, dry_run=dry_run, media_probe=media_probe)
 
-    def _apply_locked(self, plan: CutPlan, *, dry_run: bool) -> EditOperationResult:
+    def _apply_locked(
+        self, plan: CutPlan, *, dry_run: bool, media_probe: MediaProbeResult | None = None
+    ) -> EditOperationResult:
         _process_is_closed()
         reference = self.reader.resolve_project(
             ProjectSelector(
@@ -546,7 +562,9 @@ class CapCutProjectWriter:
             raise RecoveryRequiredError(
                 "Interrupted operation was recovered; create a fresh plan before editing."
             )
-        build, reference, snapshot, files, outputs, original_hashes = self._prepare(plan)
+        build, reference, snapshot, files, outputs, original_hashes = self._prepare(
+            plan, media_probe
+        )
         if dry_run:
             return EditOperationResult(
                 status="DRY_RUN",
