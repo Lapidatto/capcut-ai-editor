@@ -6,10 +6,9 @@ import logging
 import time
 from decimal import Decimal
 from typing import Protocol
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from video_editor.application.analyze_silence import analyze_project_snapshot_silence
-from video_editor.application.inspect_project import inspect_project
 from video_editor.audio.ffprobe import has_constant_video_frame_timing
 from video_editor.audio.silence_detector import build_detection_config
 from video_editor.audio.tools import resolve_executable
@@ -22,13 +21,17 @@ from video_editor.core.errors import (
 from video_editor.core.contracts import ProjectReader
 from video_editor.core.models.audio import MediaProbeResult, SilenceDetectionConfig
 from video_editor.core.models.editing import CutPlan, EditOperationResult, SilenceRemovalResult
-from video_editor.core.models.project import ProjectSelector
+from video_editor.core.models.project import ProjectSelector, ProjectSnapshot
 from video_editor.editing.cut_planner import create_cut_plan, media_identity, plan_silence_intervals
 
 logger = logging.getLogger(__name__)
 
 
 class SilenceWriter(Protocol):
+    def preflight(
+        self, selector: ProjectSelector, *, dry_run: bool = False
+    ) -> ProjectSnapshot: ...
+
     def apply(
         self,
         plan: CutPlan,
@@ -49,9 +52,10 @@ def remove_silence(
     audio_stream_index: int | None = None,
     max_removal_ratio: Decimal = Decimal("0.7"),
     dry_run: bool = False,
+    operation_id: UUID | None = None,
 ) -> SilenceRemovalResult:
     """Detect, map, plan and optionally apply silence removal in one operation."""
-    operation_id = uuid4()
+    operation_id = operation_id or uuid4()
     total_started = time.perf_counter()
     durations: dict[str, int] = {}
     stage = "PREFLIGHT"
@@ -67,7 +71,7 @@ def remove_silence(
         selected_config = configuration or build_detection_config()
         stage = "PROJECT_INSPECTION"
         started = time.perf_counter()
-        snapshot = inspect_project(reader, selector)
+        snapshot = writer.preflight(selector, dry_run=dry_run)
         mark(stage, started)
         stage = "MEDIA_ANALYSIS"
         started = time.perf_counter()
@@ -78,6 +82,7 @@ def remove_silence(
         if asset.file_path is None:
             raise ProjectIncompatibleError("The project has no local video asset.")
         identity_before = media_identity(asset.file_path)
+        analysis_operation_id = uuid4()
         analysis = analyze_project_snapshot_silence(
             reader,
             snapshot,
@@ -86,6 +91,7 @@ def remove_silence(
             timeout_seconds=timeout_seconds,
             audio_stream_index=audio_stream_index,
             configuration=selected_config,
+            operation_id=analysis_operation_id,
         )
         if media_identity(asset.file_path) != identity_before:
             from video_editor.core.errors import MediaStateChangedError
@@ -151,16 +157,23 @@ def remove_silence(
         )
         result = SilenceRemovalResult(
             operation_id=operation_id,
+            analysis_operation_id=analysis.operation_id,
             status=result_status,
             project_id=snapshot.project_reference.project_id or "",
             project_name=snapshot.project_reference.project_name or "",
             profile=selected_config.profile,
             original_duration_us=snapshot.timeline.duration_us or 0,
             final_duration_us=final_duration,
+            final_duration_is_estimate=bool(edit_result and edit_result.status == "DRY_RUN"),
             detected_silences=len(analysis.detected_silences),
             mapped_silences=len(analysis.timeline_silences),
             planned_cuts=len(plan.remove_intervals) if plan else 0,
             cuts_applied=edit_result.cuts_applied if edit_result else 0,
+            planned_removed_duration_us=(
+                edit_result.planned_removed_duration_us
+                if edit_result
+                else plan.total_removed_us if plan else 0
+            ),
             removed_duration_us=edit_result.removed_duration_us if edit_result else 0,
             segments_before=(
                 edit_result.segments_before

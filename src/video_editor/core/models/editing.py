@@ -9,6 +9,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+MAX_1X_DURATION_ROUNDING_US = 1
+
 
 class EditingModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -48,7 +50,7 @@ class KeepSegment(EditingModel):
 
     @model_validator(mode="after")
     def validate_duration(self) -> KeepSegment:
-        if self.source_duration_us != self.timeline_duration_us:
+        if abs(self.source_duration_us - self.timeline_duration_us) > MAX_1X_DURATION_ROUNDING_US:
             raise ValueError("Only 1x source and timeline durations can be planned")
         return self
 
@@ -106,6 +108,9 @@ class EditOperationResult(EditingModel):
     project_id: str
     original_duration_us: int = Field(ge=0)
     final_duration_us: int = Field(ge=0)
+    final_duration_is_estimate: bool = False
+    planned_cuts: int = Field(default=0, ge=0)
+    planned_removed_duration_us: int = Field(default=0, ge=0)
     removed_duration_us: int = Field(ge=0)
     cuts_applied: int = Field(ge=0)
     segments_before: int = Field(ge=0)
@@ -127,16 +132,19 @@ class SilenceRemovalResult(EditingModel):
     schema_version: Literal["1.0"] = "1.0"
     operation: Literal["remove_silence"] = "remove_silence"
     operation_id: UUID
+    analysis_operation_id: UUID | None = None
     status: Literal["SUCCESS", "NO_CHANGES", "DRY_RUN"]
     project_id: str
     project_name: str
     profile: str
     original_duration_us: int = Field(ge=0)
     final_duration_us: int = Field(ge=0)
+    final_duration_is_estimate: bool = False
     detected_silences: int = Field(ge=0)
     mapped_silences: int = Field(ge=0)
     planned_cuts: int = Field(ge=0)
     cuts_applied: int = Field(ge=0)
+    planned_removed_duration_us: int = Field(default=0, ge=0)
     removed_duration_us: int = Field(ge=0)
     segments_before: int = Field(ge=0)
     segments_after: int = Field(ge=0)

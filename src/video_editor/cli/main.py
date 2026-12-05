@@ -20,6 +20,7 @@ from video_editor import __version__
 from video_editor.application.analyze_media import inspect_media
 from video_editor.application.analyze_silence import analyze_media_silence, analyze_project_silence
 from video_editor.application.apply_edit import apply_cut_plan
+from video_editor.application.error_reporting import operation_error_payload
 from video_editor.application.doctor import DiagnosticReport, run_doctor
 from video_editor.application.inspect_project import (
     get_project_capabilities,
@@ -495,191 +496,28 @@ def _edit_error(
     operation: str = "apply_cuts",
     stage: str | None = None,
 ) -> NoReturn:
-    mapping: dict[type[Exception], tuple[str, str, str, bool, bool, bool]] = {
-        InvalidCutIntervalError: (
-            "INVALID_CUT_INTERVAL",
-            "A removal interval is invalid.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        OSError: (
-            "FILE_ACCESS_FAILED",
-            "A local plan or project file could not be accessed.",
-            "FAILED",
-            False,
-            False,
-            False,
-        ),
-        InvalidCutPlanError: (
-            "INVALID_CUT_PLAN",
-            "The CutPlan is invalid or inconsistent.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        ProjectIncompatibleError: (
-            "PROJECT_INCOMPATIBLE",
-            "This project is outside the supported writing scope.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        ProjectEditInProgressError: (
-            "PROJECT_EDIT_IN_PROGRESS",
-            "Another edit or recovery operation is using this project.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        ProjectStateChangedError: (
-            "PROJECT_STATE_CHANGED",
-            "The project changed after planning.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        MediaStateChangedError: (
-            "MEDIA_STATE_CHANGED",
-            "The source media changed after planning.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        CapCutProjectOpenError: (
-            "CAPCUT_PROJECT_OPEN",
-            "Close CapCut before applying offline edits.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        CapCutStateUnknownError: (
-            "CAPCUT_STATE_UNKNOWN",
-            "CapCut process state could not be verified.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        RemovalLimitExceededError: (
-            "REMOVAL_LIMIT_EXCEEDED",
-            "The requested removal exceeds the configured limit.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        EmptyTimelineNotAllowedError: (
-            "EMPTY_TIMELINE_NOT_ALLOWED",
-            "The operation would remove all timeline content.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        BackupError: (
-            "BACKUP_FAILED",
-            "A verified backup could not be prepared; no edit was applied.",
-            "FAILED",
-            False,
-            False,
-            False,
-        ),
-        ProjectWriteError: (
-            "PROJECT_WRITE_FAILED",
-            "Writing failed; the original project state was restored.",
-            "ROLLED_BACK",
-            False,
-            True,
-            True,
-        ),
-        ProjectValidationError: (
-            "PROJECT_VALIDATION_FAILED",
-            "The written project failed structural validation.",
-            "ROLLED_BACK",
-            False,
-            True,
-            True,
-        ),
-        RecoveryRequiredError: (
-            "RECOVERY_REQUIRED",
-            "Recovery needs attention; the backup has been preserved.",
-            "RECOVERY_REQUIRED",
-            True,
-            False,
-            True,
-        ),
-        ConfigurationError: (
-            "CONFIGURATION_INVALID",
-            "The active configuration is invalid.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        InvalidProjectReferenceError: (
-            "PROJECT_SELECTOR_INVALID",
-            "Select one project inside the configured project root.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-        ValueError: (
-            "INVALID_INPUT",
-            "The provided edit options are invalid.",
-            "BLOCKED",
-            False,
-            False,
-            False,
-        ),
-    }
-    code, message, status, changed, recovered, backup_available = (
-        "EDIT_OPERATION_FAILED",
-        "The edit operation could not be completed.",
-        "FAILED",
-        False,
-        False,
-        False,
-    )
-    for error_type, details in mapping.items():
-        if isinstance(exc, error_type):
-            code, message, status, changed, recovered, backup_available = details
-            break
-    operation_id = getattr(exc, "silence_removal_operation_id", str(uuid4()))
+    payload = operation_error_payload(exc, operation, stage=stage)
+    operation_id = str(payload["operation_id"])
     logging.getLogger("video_editor.cli").error(
-        "operation_id=%s operation=%s stage=%s status=%s error_code=%s error_type=%s detail=%s",
+        "operation_id=%s operation=%s stage=%s status=%s error_code=%s error_type=%s "
+        "project_changed=%s recovered=%s recovery_available=%s detail=%s",
         operation_id,
         operation,
-        stage or "UNKNOWN",
-        status,
-        code,
+        payload["stage"],
+        payload["status"],
+        payload["error_code"],
         type(exc).__name__,
+        payload["project_changed"],
+        payload["recovered"],
+        payload["recovery_available"],
         str(exc),
     )
-    payload = {
-        "status": status,
-        "operation": operation,
-        "operation_id": operation_id,
-        "error_code": code,
-        "message": message,
-        "project_changed": changed,
-        "recovered": recovered,
-        "recovery_available": backup_available,
-    }
-    if stage is not None:
-        payload["stage"] = stage
     if json_output:
         typer.echo(json.dumps(payload, ensure_ascii=False))
     else:
-        stderr_console.print(f"[red]{code}:[/red] {message} operation_id={operation_id}")
+        stderr_console.print(
+            f"[red]{payload['error_code']}:[/red] {payload['message']} operation_id={operation_id}"
+        )
     raise typer.Exit(code=2) from exc
 
 
@@ -817,6 +655,7 @@ def apply_cuts_command(
     ffprobe: Annotated[str | None, typer.Option("--ffprobe")] = None,
 ) -> None:
     """Apply a previously validated CutPlan to one explicitly selected project."""
+    stage = "PLAN_LOADING"
     try:
         if plan_path is None:
             raise ValueError("Provide a CutPlan path using --plan.")
@@ -834,6 +673,7 @@ def apply_cuts_command(
             SettingsOverrides(ffprobe=ffprobe, capcut_projects_directory=capcut_projects_dir),
         )
         reader = _project_reader(config_path, capcut_projects_dir, "apply-cuts")
+        stage = "PROJECT_INSPECTION"
         reference = reader.resolve_project(selector)
         if (
             reference.project_id != plan.project_id
@@ -846,9 +686,10 @@ def apply_cuts_command(
         ):
             raise ProjectStateChangedError("The selected project does not match this CutPlan.")
         writer = CapCutProjectWriter(reader, settings)
+        stage = "APPLYING_EDIT"
         result = apply_cut_plan(writer, plan, dry_run=dry_run)
     except (VideoEditorError, ValueError, OSError) as exc:
-        _edit_error(exc, json_output)
+        _edit_error(exc, json_output, stage=stage)
     typer.echo(result.model_dump_json(indent=2)) if json_output else Console().print_json(
         result.model_dump_json(indent=2)
     )

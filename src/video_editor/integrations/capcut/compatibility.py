@@ -84,8 +84,9 @@ def capability_report(
                 capability_name="remove_silence",
                 status="NOT_VERIFIED",
                 reason=(
-                    "The unified detect-map-plan-apply workflow is implemented; "
-                    "CapCut validation of project writes remains pending."
+                    "The unified workflow is implemented and the user confirmed TASK-005 "
+                    "manual validation. The validated CapCut build, project schema, and "
+                    "scenario were not specified, so writer compatibility remains unverified."
                 ),
                 constraints=[
                     "Requires an eligible single-video-track project, operational FFmpeg/FFprobe, "

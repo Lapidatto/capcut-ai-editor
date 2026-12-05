@@ -11,19 +11,7 @@ Remove silent intervals from an existing CapCut Desktop project while preserving
 
 ## Engine and runtime
 
-Use the installed engine at:
-
-`C:\Users\giull\OneDrive\Anexos de email\Documentos\automacao-pessoal\capcut-editor`
-
-Do not clone, download, reinstall, update, or modify the engine during an editing operation. Execute locally on Windows in PowerShell, with the working directory set to the engine root. Reuse the installed Python environment, local configuration, FFmpeg, and FFprobe.
-
-Resolve the existing local runtime using the documented installation. Prefer the existing CLI launcher:
-
-- `uv run --locked --no-sync video-editor`
-- If needed: `python -m uv run --locked --no-sync video-editor`
-- If neither works, identify the already configured Python environment and installed CLI entry point.
-
-Do not reinstall dependencies. If there is no valid runtime, report that instead of improvising.
+Use the connected `ai_video_editor` MCP tools as the primary interface. They call the local engine directly and do not depend on the `uv` command being available in the agent process. Do not launch CLI subprocesses to coordinate an MCP operation. If the MCP server is disconnected, report that clearly; use the local CLI only when the user explicitly requests local fallback and an installed runtime is available. Do not reinstall dependencies or improvise a launcher.
 
 ## Operating constraints
 
@@ -34,7 +22,7 @@ Do not reinstall dependencies. If there is no valid runtime, report that instead
 - Do not upload local media or bypass operating system permissions.
 - Never modify original video or audio files.
 - Do not write CapCut project files directly or terminate CapCut.
-- Use only the engine capabilities and commands described in its available CLI help and this skill. Do not invent commands.
+- Use only the MCP tools exposed by the connected engine and this skill. Do not invent tools or commands.
 
 The current writer is experimental until manual validation has been confirmed for the supported CapCut build and project shape. Keep integration compatibility unverified unless documented validation says otherwise.
 
@@ -44,27 +32,21 @@ Use the existing engine capabilities for project discovery, inspection, silence 
 
 ### Select and inspect a project
 
-Use the project name, ID, or authorized path the user specifies. Never choose a project arbitrarily or create another project. If necessary, list candidates:
-
-```powershell
-video-editor projects --json
-```
+Use the project name, ID, or authorized path the user specifies. Never choose a project arbitrarily or create another project. If necessary, call `list_projects` to show candidates.
 
 If names or IDs are ambiguous, use an exact authorized project path once the user identifies it. Keep the same selector throughout the operation.
 
-When needed, inspect the selected project:
+When needed, call `inspect_project` for the selected project.
 
-```powershell
-video-editor inspect --project "<name>" --json
-```
-
-Use `--project-path` when needed to avoid ambiguity. Confirm project identity, readability, timeline structure, and referenced source media before proceeding.
+Use the exact project ID or authorized path when needed to avoid ambiguity. Confirm project identity, readability, timeline structure, and referenced source media before proceeding.
 
 ### Check editing preconditions
 
 The writer supports only the validated narrow project structure. Confirm that the project has a supported CapCut build and schema, one video track, one shared local video asset with embedded audio, known 1x playback speed, supported constant frame timing, and no unsupported temporal features.
 
 CapCut must be closed before direct project-file writes. If it is open, ask the user to save and close it normally. Never close it automatically. If the engine blocks the operation, report its error; never bypass compatibility, timing, concurrency, or safety checks.
+
+If writer preflight returns a blocker for active keyframes or another unsupported timeline feature, stop without applying cuts or constructing a manual plan. Report the blocker and use a project within the supported shape, or wait until safe support for that feature is implemented and validated. A general feature indicator from read-only inspection is not itself the final write-eligibility decision.
 
 ### Choose a silence profile
 
@@ -80,37 +62,23 @@ Silence detection is based on audio amplitude, not speech understanding.
 
 ### Analyze silence
 
-Run the analysis using the selected project and profile:
-
-```powershell
-video-editor analyze-silence --project "<name>" --profile balanced --json
-```
-
-Substitute the requested profile and parameters. Save successful JSON output in a unique operation directory inside the application workspace, for example `workspace/operations/<operation-id>/analysis.json`. Keep stdout JSON separate from stderr logs and use UTF-8. Never treat failed output as a successful analysis artifact.
+For analysis-only requests, call `analyze_silence` with the selected project and requested profile. This tool detects/maps silence and does not make a cut plan. Do not present analysis as a plan or calculate cut intervals manually.
 
 If no timeline silences map to the analysis, return `NO_CHANGES` without applying edits.
 
 ### Plan cuts
 
-Use the engine planner:
+For a silence-removal preview or an explicitly requested silence edit, call the unified `remove_silence` tool with the same project selector and requested profile. Start with `dry_run=true` (the default). This operation performs inspection, analysis, mapping, cut planning, and structural preflight in one engine call. It returns cut counts, removed duration, predicted final duration, and any blocking reason. Do not call `analyze_silence` and then attempt to assemble a plan through a local CLI launcher when the MCP tool is available.
 
-```powershell
-video-editor plan-cuts --project "<name>" --analysis "<analysis-file>" --output "<plan-file>" --json
-```
+If mapped silences exist but the result is `NO_CHANGES`, inspect the warnings for padding or frame-alignment skips. Explain that the selected margins leave no complete frame to remove. Do not silently switch profiles or reduce margins; ask whether the user wants another preview with smaller explicit padding.
 
-The engine handles speech padding, interval validation, frame alignment, source coordinates, Ripple Delete, excessive-removal blocking, and final duration. Do not calculate or edit cuts manually. If planning returns `NO_CHANGES`, report it and stop. If planning fails, report the error.
+For intervals the user explicitly specifies, call `remove_intervals` with those original-timeline seconds and `dry_run=true` first. The engine validates and aligns the intervals; do not create or adjust intervals manually on the user's behalf.
 
 ### Apply only when requested
 
 For analysis-only requests, stop after analysis. For preview requests, return a concise cut-plan summary without applying it.
 
-Apply only when the user explicitly requested editing and all runtime safety requirements are met:
-
-```powershell
-video-editor apply-cuts --project "<name>" --plan "<plan-file>" --json
-```
-
-Use the same project selector used for inspection, analysis, and planning. The existing writer handles backup, persistence, structural validation, and recovery. Do not alter CapCut JSON files, manually edit the generated plan, or create a duplicate project.
+Apply only when the user explicitly requested editing and all runtime safety requirements are met. After the preview is reviewed and the user authorizes applying that plan, call the same MCP edit tool with the same project selector and `dry_run=false`. The existing writer handles backup, persistence, structural validation, and recovery. Do not alter CapCut JSON files, manually edit a plan, or create a duplicate project.
 
 For initial experimental use, tell the user manual writer validation is pending unless documented otherwise. Edit only a project the user explicitly authorized.
 

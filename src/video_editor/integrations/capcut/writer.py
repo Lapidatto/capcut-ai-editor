@@ -30,7 +30,11 @@ from video_editor.core.errors import (
     RecoveryRequiredError,
 )
 from video_editor.core.models.audio import MediaProbeResult
-from video_editor.core.models.editing import CutPlan, EditOperationResult
+from video_editor.core.models.editing import (
+    MAX_1X_DURATION_ROUNDING_US,
+    CutPlan,
+    EditOperationResult,
+)
 from video_editor.core.models.project import ProjectReference, ProjectSelector, ProjectSnapshot
 from video_editor.editing.cut_planner import create_cut_plan, media_identity
 from video_editor.integrations.capcut.discovery import CONTENT_FILE, META_FILE
@@ -151,6 +155,14 @@ def _assert_workspace_separate(workspace: Path, project_path: Path, media_path: 
             raise ProjectWriteError("Backup or transaction storage overlaps source media.")
 
 
+def _assert_workspace_writable(workspace: Path) -> None:
+    candidate = workspace
+    while not candidate.exists() and candidate != candidate.parent:
+        candidate = candidate.parent
+    if not candidate.is_dir() or not os.access(candidate, os.W_OK):
+        raise ProjectWriteError("The configured workspace is not writable.")
+
+
 def _assert_validated_build(settings: Settings) -> str:
     if settings.integrations.capcut.execution_mode == "live":
         raise ProjectIncompatibleError("Live editing is not implemented; use offline mode.")
@@ -255,8 +267,16 @@ def _validate_project_features(snapshot: ProjectSnapshot, draft: dict[str, Any])
                 or not isinstance(timing.get("duration"), int)
             ):
                 raise ProjectIncompatibleError("Segment timing fields are unsupported.")
-        if segment["source_timerange"]["duration"] != segment["target_timerange"]["duration"]:
-            raise ProjectIncompatibleError("Segment source and target durations must match.")
+        if (
+            abs(
+                segment["source_timerange"]["duration"]
+                - segment["target_timerange"]["duration"]
+            )
+            > MAX_1X_DURATION_ROUNDING_US
+        ):
+            raise ProjectIncompatibleError(
+                "Segment source and target durations differ by more than 1 us at 1x."
+            )
 
 
 def _project_files(
@@ -364,6 +384,67 @@ class CapCutProjectWriter:
                 continue
             return journal_path
         return None
+
+    def preflight(
+        self, selector: ProjectSelector, *, dry_run: bool = False
+    ) -> ProjectSnapshot:
+        """Check write eligibility before expensive media work; never write on dry-run."""
+        _assert_validated_build(self.settings)
+        _process_is_closed()
+        reference = self.reader.resolve_project(selector)
+        if not reference.project_id:
+            raise ProjectIncompatibleError("The selected project has no stable project ID.")
+        _assert_workspace_writable(self.workspace)
+        with _project_lock(self.workspace, reference.project_id):
+            pending = self._find_pending(reference.project_id, reference.project_path)
+            if pending is not None:
+                error = RecoveryRequiredError(
+                    "An interrupted operation needs recovery before another edit."
+                )
+                if dry_run:
+                    error.operation_state = {
+                        "project_changed": None,
+                        "recovered": False,
+                        "recovery_available": True,
+                        "state_known": False,
+                    }
+                    raise error
+                try:
+                    self._rollback(_read_json(pending), pending)
+                except Exception as recovery_exc:
+                    recovery_exc.operation_state = {
+                        "project_changed": None,
+                        "recovered": False,
+                        "recovery_available": True,
+                        "state_known": False,
+                    }
+                    raise
+                error.operation_state = {
+                    "project_changed": False,
+                    "recovered": True,
+                    "recovery_available": True,
+                    "state_known": True,
+                }
+                raise error
+
+            snapshot = self.reader.inspect_project(reference)
+            files, nested_key = _project_files(self.reader, reference)
+            hashes = {key: sha256_file(path) for key, path in files.items()}
+            root = self.reader._read_json(files[CONTENT_FILE])
+            nested = self.reader._read_json(files[nested_key])
+            if {key: sha256_file(path) for key, path in files.items()} != hashes:
+                raise ProjectStateChangedError("Project files changed during preflight inspection.")
+            if mirror_signature(root) != mirror_signature(nested):
+                raise ProjectIncompatibleError("CapCut timeline mirrors disagree before editing.")
+            _validate_project_features(snapshot, root)
+            assets = [asset for asset in snapshot.media_assets if asset.media_type == "video"]
+            if len(assets) != 1 or assets[0].file_path is None or assets[0].exists is not True:
+                raise ProjectIncompatibleError("Writer requires one existing local video asset.")
+            identity = media_identity(assets[0].file_path)
+            _assert_workspace_separate(self.workspace, reference.project_path, identity.canonical_path)
+            if self.reader.compute_project_fingerprint(reference) != snapshot.project_fingerprint:
+                raise ProjectStateChangedError("Project changed during preflight inspection.")
+            return snapshot
 
     def _rollback(self, journal: dict[str, Any], journal_path: Path) -> None:
         _process_is_closed()
@@ -530,6 +611,8 @@ class CapCutProjectWriter:
                 project_id=plan.project_id,
                 original_duration_us=plan.original_duration_us,
                 final_duration_us=plan.original_duration_us,
+                planned_cuts=0,
+                planned_removed_duration_us=0,
                 removed_duration_us=0,
                 cuts_applied=0,
                 segments_before=len(plan.keep_segments),
@@ -554,14 +637,37 @@ class CapCutProjectWriter:
         pending = self._find_pending(plan.project_id, reference.project_path)
         if pending is not None:
             if dry_run:
-                raise RecoveryRequiredError(
+                error = RecoveryRequiredError(
                     "Interrupted operation detected; dry-run made no changes. "
                     "Apply to recover first."
                 )
-            self._rollback(_read_json(pending), pending)
-            raise RecoveryRequiredError(
+                error.operation_state = {
+                    "project_changed": None,
+                    "recovered": False,
+                    "recovery_available": True,
+                    "state_known": False,
+                }
+                raise error
+            try:
+                self._rollback(_read_json(pending), pending)
+            except Exception as recovery_exc:
+                recovery_exc.operation_state = {
+                    "project_changed": None,
+                    "recovered": False,
+                    "recovery_available": True,
+                    "state_known": False,
+                }
+                raise
+            error = RecoveryRequiredError(
                 "Interrupted operation was recovered; create a fresh plan before editing."
             )
+            error.operation_state = {
+                "project_changed": False,
+                "recovered": True,
+                "recovery_available": True,
+                "state_known": True,
+            }
+            raise error
         build, reference, snapshot, files, outputs, original_hashes = self._prepare(
             plan, media_probe
         )
@@ -573,8 +679,11 @@ class CapCutProjectWriter:
                 project_id=plan.project_id,
                 original_duration_us=plan.original_duration_us,
                 final_duration_us=plan.expected_duration_us,
-                removed_duration_us=plan.total_removed_us,
-                cuts_applied=len(plan.remove_intervals),
+                final_duration_is_estimate=True,
+                planned_cuts=len(plan.remove_intervals),
+                planned_removed_duration_us=plan.total_removed_us,
+                removed_duration_us=0,
+                cuts_applied=0,
                 segments_before=snapshot.timeline.segment_count,
                 segments_after=len(plan.keep_segments),
                 structural_validation="PASSED",
@@ -688,6 +797,8 @@ class CapCutProjectWriter:
                 segments_before=snapshot.timeline.segment_count,
                 segments_after=written.timeline.segment_count,
                 backup_id=str(operation_id),
+                planned_cuts=len(plan.remove_intervals),
+                planned_removed_duration_us=plan.total_removed_us,
                 structural_validation="PASSED",
                 project_changed=True,
                 recovery_available=True,
@@ -706,12 +817,28 @@ class CapCutProjectWriter:
                     write_json_atomic(journal_path, journal)
                 except Exception:
                     pass
-                raise RecoveryRequiredError(
+                error = RecoveryRequiredError(
                     "Write failed; recovery is unverified and the backup was preserved."
-                ) from recovery_exc
-            raise ProjectWriteError(
+                )
+                error.operation_state = {
+                    "project_changed": None,
+                    "recovered": False,
+                    "recovery_available": True,
+                    "state_known": False,
+                    "writer_operation_id": str(operation_id),
+                }
+                raise error from recovery_exc
+            error = ProjectWriteError(
                 "Project write failed; the original project state was restored and verified."
-            ) from exc
+            )
+            error.operation_state = {
+                "project_changed": False,
+                "recovered": True,
+                "recovery_available": True,
+                "state_known": True,
+                "writer_operation_id": str(operation_id),
+            }
+            raise error from exc
 
 
 def _validate_written_snapshot(snapshot: ProjectSnapshot, plan: CutPlan) -> None:

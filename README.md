@@ -21,8 +21,9 @@ The Python engine owns deterministic media operations, validation, project handl
 - `plan-cuts --project <name> --remove 5:8 --remove 15:18 --json`: plan generic removals in original timeline seconds.
 - `plan-cuts --project <name> --analysis <file> --padding-before 0.15 --padding-after 0.15 --json`: plan cuts from an existing TASK-003 analysis.
 - `apply-cuts --project <name> --plan <file> --dry-run --json`: validate without writing; omit `--dry-run` to apply.
+- MCP STDIO server exposing the same application capabilities as six local tools; see [MCP setup](docs/mcp-setup.md).
 
-Silence profiles are deterministic amplitude thresholds, not editorial judgments. Analysis is read-only. Cut plans use original timeline microseconds, are aligned inward to complete frames, and reconstruct the kept segments with Ripple Delete. Editing requires a verified constant step across the source video's presentation timestamps; unknown or variable timing is blocked. The CapCut offline writer currently limits itself to the locally observed schema and exact build 9.9.0.4252, requires CapCut closed and an eligible single-video 1x project, and backs up only the three project JSON files it changes. It never writes source media. A 5–8 s cut and four silence-derived cuts passed structural validation on app-recognized disposable copies. The single-cut copy opened in CapCut and displayed the expected 01:35:23 duration and 30 fps; playback, audio/video continuity, saving, closing, and reopening remain for manual confirmation. Until those checks pass, write capability remains `NOT_VERIFIED`. Live editing, MCP, skills, and the TASK-005 workflow are not implemented.
+Silence profiles are deterministic amplitude thresholds, not editorial judgments. Analysis is read-only. Cut plans use original timeline microseconds, are aligned inward to complete frames, and reconstruct the kept segments with Ripple Delete. Editing requires a verified constant step across the source video's presentation timestamps; unknown or variable timing is blocked. The CapCut offline writer currently limits itself to the locally observed schema and exact build 9.9.0.4252, requires CapCut closed and an eligible single-video 1x project, and backs up only the three project JSON files it changes. It never writes source media. General write compatibility remains `NOT_VERIFIED`; the user separately confirmed manual validation of TASK-005 without specifying its build/schema scenario. The TASK-006 MCP STDIO server is implemented and pending user validation.
 
 ## Planned Capabilities
 
@@ -48,12 +49,7 @@ If `uv` is installed as a Python module but is not on the shell `PATH`, use `pyt
 
 ## Development
 
-```powershell
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src
-uv run pytest
-```
+See `AGENTS.md` for the current policy. Automated tests and quality tools are run only when explicitly requested.
 
 ## CLI Usage
 
@@ -103,7 +99,7 @@ and quality tools are not part of ordinary implementation or runtime use; see
 
 ## CapCut Compatibility
 
-Read-only inspection is validated for the observed schema against disposable local projects. The product writer has been exercised on disposable copies and passed structural validation, but its CapCut UI validation is pending; write compatibility remains `NOT_VERIFIED`. Live editing is `NOT_VERIFIED`. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
+Read-only inspection is available for the observed schema. General product writer compatibility remains `NOT_VERIFIED`; the user's TASK-005 validation is recorded separately without broadening that status. Live editing is `NOT_VERIFIED`. See [docs/compatibility.md](docs/compatibility.md) and [the research spike](docs/research/capcut-integration-spike.md).
 
 ## Security
 
@@ -117,4 +113,4 @@ The local configuration may identify the installed CapCut version. This is a use
 
 ## Project Status
 
-TASK-001 through TASK-004.1 are implemented; CapCut product-writer validation remains pending. TASK-005's unified silence-removal command is implemented and pending user validation. See the [TASK-005 report](docs/tasks/TASK-005-REPORT.md), prior task reports, [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).
+TASK-001 through TASK-004.1 are implemented; general CapCut product-writer compatibility remains unverified. The user confirmed manual validation of TASK-005, but did not specify the exact build/schema/project scenario. TASK-006 adds a local MCP server and remains pending user validation. See the [TASK-005 report](docs/tasks/TASK-005-REPORT.md), [TASK-006 report](docs/tasks/TASK-006-REPORT.md), prior reports, [compatibility notes](docs/compatibility.md), and [integration spike](docs/research/capcut-integration-spike.md).

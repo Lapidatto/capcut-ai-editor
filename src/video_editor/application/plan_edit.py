@@ -59,6 +59,30 @@ def _build_plan(
     analysis_operation_id: UUID | None = None,
 ) -> CutPlan:
     snapshot = inspect_project(reader, selector)
+    return plan_explicit_cuts_from_snapshot(
+        settings,
+        snapshot,
+        intervals,
+        max_removal_ratio=max_removal_ratio,
+        warnings=warnings,
+        profile=profile,
+        effective_configuration=effective_configuration,
+        analysis_operation_id=analysis_operation_id,
+    )
+
+
+def plan_explicit_cuts_from_snapshot(
+    settings: Settings,
+    snapshot: ProjectSnapshot,
+    intervals: list[RemoveInterval],
+    *,
+    max_removal_ratio: Decimal = Decimal("0.7"),
+    warnings: list[str] | None = None,
+    profile: str | None = None,
+    effective_configuration: dict[str, str | int | float] | None = None,
+    analysis_operation_id: UUID | None = None,
+) -> CutPlan:
+    """Build an explicit timeline plan from an already inspected snapshot."""
     path = _media_path(snapshot)
     probe = _probe_for_edit(path, settings.tools.ffprobe.executable)
     return create_cut_plan(

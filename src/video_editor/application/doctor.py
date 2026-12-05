@@ -7,6 +7,7 @@ import platform
 import re
 import shutil
 import subprocess
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from video_editor import __version__
 from video_editor.core.config import Settings
 from video_editor.integrations.capcut.compatibility import capability_report
+from video_editor.integrations.capcut.discovery import effective_projects_directory
 
 CheckStatus = Literal["PASSED", "WARNING", "FAILED", "NOT_DETECTED", "NOT_VERIFIED"]
 CompatibilityStatus = Literal["NOT_VERIFIED", "LIVE_SUPPORTED", "OFFLINE_ONLY", "UNSUPPORTED"]
@@ -84,6 +86,7 @@ class CapCutDiagnostic(ReportModel):
     supported_schema_handler_implemented: bool
     cut_planning_implemented: bool
     offline_writer_implemented: bool
+    mcp_server_implemented: bool
     production_write_ready: bool
     live_editing_status: str
 
@@ -431,13 +434,7 @@ def _projects_check(path: Path | None) -> ProjectsDiagnostic:
 
 
 def _default_projects_directory(settings: Settings) -> Path | None:
-    configured = settings.integrations.capcut.projects_directory
-    if configured is not None:
-        return configured
-    local_app_data = os.environ.get("LOCALAPPDATA", "")
-    if local_app_data:
-        return Path(local_app_data) / "CapCut" / "User Data" / "Projects" / "com.lveditor.draft"
-    return None
+    return effective_projects_directory(settings.integrations.capcut.projects_directory)
 
 
 def _version_check(version: str | None) -> CheckResult:
@@ -483,6 +480,7 @@ def run_doctor(
 
     capcut_projects_path = _default_projects_directory(settings)
     projects = _projects_check(capcut_projects_path)
+    mcp_available = find_spec("mcp") is not None
     capcut_version = settings.integrations.capcut.version
     version_result = _version_check(capcut_version)
     compatibility: CompatibilityStatus = "NOT_VERIFIED"
@@ -539,6 +537,14 @@ def run_doctor(
                 else "Project-directory write permission is unavailable or could not be checked."
             ),
             path=projects.effective_path,
+        ),
+        "mcp_sdk": CheckResult(
+            status="PASSED" if mcp_available else "NOT_DETECTED",
+            message=(
+                "The official MCP Python SDK is importable."
+                if mcp_available
+                else "The MCP Python SDK is not installed in this runtime."
+            ),
         ),
         "capcut_compatibility": CheckResult(
             status="NOT_VERIFIED",
@@ -680,6 +686,7 @@ def run_doctor(
             supported_schema_handler_implemented=schema_handler_implemented,
             cut_planning_implemented=cut_planning_implemented,
             offline_writer_implemented=offline_writer_implemented,
+            mcp_server_implemented=True,
             production_write_ready=False,
             live_editing_status="NOT_VERIFIED",
         ),

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from video_editor.application.inspect_project import inspect_project
 from video_editor.audio.ffprobe import probe_media
@@ -33,6 +33,7 @@ from video_editor.core.models.audio import (
     SilenceInterval,
     TimelineSilenceInterval,
 )
+from video_editor.core.models.editing import MAX_1X_DURATION_ROUNDING_US
 from video_editor.core.models.project import ProjectSelector, ProjectSnapshot
 from video_editor.core.models.timeline import TimelineSegment
 
@@ -91,7 +92,7 @@ def _silence_result(
     configuration: SilenceDetectionConfig,
     parsed: ParsedSilenceEvents,
     *,
-    operation_id: object | None = None,
+    operation_id: UUID | None = None,
     project_id: str | None = None,
     project_name: str | None = None,
     project_fingerprint: str | None = None,
@@ -212,7 +213,10 @@ def _validate_snapshot(snapshot: ProjectSnapshot) -> tuple[Path, list[TimelineSe
             raise UnsupportedPlaybackSpeedError(
                 "Project analysis currently requires a known 1x segment playback speed."
             )
-        if abs(segment.source_duration_us - segment.timeline_duration_us) > TEMPORAL_TOLERANCE_US:
+        if (
+            abs(segment.source_duration_us - segment.timeline_duration_us)
+            > MAX_1X_DURATION_ROUNDING_US
+        ):
             raise InvalidTemporalRangeError(
                 "A 1x segment has inconsistent source and timeline durations."
             )
@@ -221,7 +225,8 @@ def _validate_snapshot(snapshot: ProjectSnapshot) -> tuple[Path, list[TimelineSe
         previous_timeline_end = segment.timeline_start_us + segment.timeline_duration_us
     if (
         snapshot.timeline.duration_us is not None
-        and previous_timeline_end > snapshot.timeline.duration_us + TEMPORAL_TOLERANCE_US
+        and previous_timeline_end
+        > snapshot.timeline.duration_us + MAX_1X_DURATION_ROUNDING_US
     ):
         raise InvalidTemporalRangeError("A video segment exceeds the reported timeline duration.")
     return path, sorted_segments
@@ -232,12 +237,18 @@ def map_silences_to_timeline(
     segments: list[TimelineSegment],
     detected_silences: list[SilenceInterval],
     media_duration_us: int,
+    *,
+    timeline_duration_us: int | None = None,
 ) -> list[TimelineSilenceInterval]:
     """Intersect media silences with each 1x source interval and map to timeline."""
     mapped: list[TimelineSilenceInterval] = []
     for segment in segments:
         source_start = segment.source_start_us
         source_end = source_start + segment.source_duration_us
+        timeline_start_bound = segment.timeline_start_us
+        timeline_end_bound = timeline_start_bound + segment.timeline_duration_us
+        if timeline_duration_us is not None:
+            timeline_end_bound = min(timeline_end_bound, timeline_duration_us)
         if source_end > media_duration_us + TEMPORAL_TOLERANCE_US:
             raise InvalidTemporalRangeError(
                 f"Segment {segment.segment_id} exceeds the probed media duration."
@@ -248,16 +259,25 @@ def map_silences_to_timeline(
             if intersection_end <= intersection_start:
                 continue
             timeline_start = segment.timeline_start_us + intersection_start - source_start
-            timeline_end = timeline_start + intersection_end - intersection_start
+            if timeline_start < timeline_start_bound or timeline_start >= timeline_end_bound:
+                continue
+            timeline_end = min(
+                timeline_end_bound,
+                timeline_start + intersection_end - intersection_start,
+            )
+            if timeline_end <= timeline_start:
+                continue
+            mapped_duration = timeline_end - timeline_start
+            mapped_source_end = intersection_start + mapped_duration
             mapped.append(
                 TimelineSilenceInterval(
                     asset_id=asset_id,
                     segment_id=segment.segment_id,
                     source_start_us=intersection_start,
-                    source_end_us=intersection_end,
+                    source_end_us=mapped_source_end,
                     timeline_start_us=timeline_start,
                     timeline_end_us=timeline_end,
-                    duration_us=intersection_end - intersection_start,
+                    duration_us=mapped_duration,
                 )
             )
     return sorted(mapped, key=lambda item: (item.timeline_start_us, item.segment_id))
@@ -272,6 +292,7 @@ def analyze_project_silence(
     timeout_seconds: float = 3600,
     audio_stream_index: int | None = None,
     configuration: SilenceDetectionConfig | None = None,
+    operation_id: UUID | None = None,
 ) -> SilenceAnalysisResult:
     selected_configuration = configuration or build_detection_config()
     snapshot = inspect_project(reader, selector)
@@ -283,6 +304,7 @@ def analyze_project_silence(
         timeout_seconds=timeout_seconds,
         audio_stream_index=audio_stream_index,
         configuration=selected_configuration,
+        operation_id=operation_id,
     )
 
 
@@ -295,6 +317,7 @@ def analyze_project_snapshot_silence(
     timeout_seconds: float = 3600,
     audio_stream_index: int | None = None,
     configuration: SilenceDetectionConfig | None = None,
+    operation_id: object | None = None,
 ) -> SilenceAnalysisResult:
     """Analyze a previously inspected project snapshot without rediscovery."""
     selected_configuration = configuration or build_detection_config()
@@ -315,7 +338,11 @@ def analyze_project_snapshot_silence(
         timeout_seconds=timeout_seconds,
     )
     mapped = map_silences_to_timeline(
-        str(segments[0].asset_id), segments, list(parsed.intervals), probe.duration_us
+        str(segments[0].asset_id),
+        segments,
+        list(parsed.intervals),
+        probe.duration_us,
+        timeline_duration_us=snapshot.timeline.duration_us,
     )
     final_snapshot = reader.inspect_project(snapshot.project_reference)
     if final_snapshot.project_fingerprint != snapshot.project_fingerprint:
@@ -327,7 +354,7 @@ def analyze_project_snapshot_silence(
         audio_stream,
         selected_configuration,
         parsed,
-        operation_id=uuid4(),
+        operation_id=operation_id or uuid4(),
         project_id=snapshot.project_reference.project_id,
         project_name=snapshot.project_reference.project_name,
         project_fingerprint=snapshot.project_fingerprint,

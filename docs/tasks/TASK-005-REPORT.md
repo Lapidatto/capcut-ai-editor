@@ -2,11 +2,13 @@
 
 ## Estado
 
-**IMPLEMENTED / PENDING_USER_VALIDATION**
+**IMPLEMENTED / VALIDATED_BY_USER**
 
-A operação integrada e o comando `remove-silence` foram implementados. A gravação
-no CapCut não foi validada nesta tarefa; a confirmação funcional cabe ao usuário
-com o projeto que selecionar.
+A operação integrada e o comando `remove-silence` foram implementados. Na
+solicitação da TASK-006, o usuário confirmou que a TASK-005 foi revisada e
+validada manualmente. Essa confirmação não incluiu o build do CapCut, o schema
+ou os detalhes do projeto usados; portanto, não amplia a compatibilidade do
+writer para cenários não especificados.
 
 ## Implementado
 
@@ -85,15 +87,13 @@ novamente pelo CapCut.
 ## Validação e limitações
 
 Não foram criados, atualizados ou executados testes automatizados, ferramentas
-de qualidade, projetos de validação ou mídia de teste, conforme solicitado.
-Também não houve gravação nem validação gráfica nesta tarefa. A implementação
-está pendente de você executar a prévia e, se o resultado estiver correto,
-aplicar num projeto selecionado e confirmar duração, conteúdo, áudio/vídeo,
-salvamento e reabertura no CapCut.
+de qualidade, projetos de validação ou mídia de teste, conforme solicitado. A
+validação manual declarada pelo usuário foi registrada sem inventar detalhes
+adicionais. O escopo exato da validação não foi informado.
 
 O analisador atual aceita apenas o formato de projeto já suportado: uma faixa de
 vídeo, um ativo local compartilhado, segmentos 1x, áudio embutido e timestamps
 de vídeo CFR verificáveis. Silencedetect é uma heurística de amplitude e os
 intervalos precisam de revisão editorial. Não há render/export. A escrita de
-projetos continua `NOT_VERIFIED` até a confirmação manual; não se afirma
-compatibilidade de produção com base apenas na implementação.
+projetos permanece `NOT_VERIFIED` porque os detalhes de build/schema e do
+cenário validado não foram fornecidos.

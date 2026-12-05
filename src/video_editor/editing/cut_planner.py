@@ -20,6 +20,7 @@ from video_editor.core.models.editing import (
     CutPlan,
     KeepSegment,
     MediaIdentity,
+    MAX_1X_DURATION_ROUNDING_US,
     RemoveInterval,
 )
 from video_editor.core.models.project import ProjectSnapshot
@@ -80,9 +81,12 @@ def _validate_project_timeline(snapshot: ProjectSnapshot) -> tuple[list[Timeline
             raise ProjectIncompatibleError(
                 "Only segments with a known 1x playback speed are supported."
             )
-        if segment.source_duration_us != segment.timeline_duration_us:
+        if (
+            abs(segment.source_duration_us - segment.timeline_duration_us)
+            > MAX_1X_DURATION_ROUNDING_US
+        ):
             raise ProjectIncompatibleError(
-                "Segment source and timeline durations must match at 1x."
+                "Segment source and timeline durations differ by more than 1 us at 1x."
             )
         if segment.timeline_start_us != end:
             raise ProjectIncompatibleError("Timeline gaps and overlaps are blocked for editing.")
@@ -394,7 +398,8 @@ def plan_silence_intervals(
     mapped = sorted(
         analysis.timeline_silences, key=lambda item: (item.timeline_start_us, item.timeline_end_us)
     )
-    runs: list[tuple[int, int, str, int]] = []
+    runs: list[tuple[int, int]] = []
+    duration = snapshot.timeline.duration_us or 0
     for item in mapped:
         segment = segments.get(item.segment_id)
         if segment is None or item.asset_id != segment.asset_id:
@@ -411,30 +416,19 @@ def plan_silence_intervals(
             raise InvalidCutPlanError(
                 "Mapped silence coordinates do not agree with the project timeline."
             )
-        if runs and item.timeline_start_us <= runs[-1][1]:
-            previous_start, previous_end, previous_segment_id, previous_source_end = runs[-1]
-            previous_segment = segments[previous_segment_id]
-            continuous = item.segment_id == previous_segment_id or (
-                previous_segment.timeline_start_us + previous_segment.timeline_duration_us
-                == segment.timeline_start_us
-                and previous_source_end == item.source_start_us
+        if item.timeline_start_us < 0 or item.timeline_end_us > duration:
+            raise InvalidCutPlanError(
+                "Mapped silence interval exceeds the original timeline duration."
             )
-            if continuous:
-                runs[-1] = (
-                    previous_start,
-                    max(previous_end, item.timeline_end_us),
-                    item.segment_id,
-                    item.source_end_us,
-                )
-                continue
-        runs.append(
-            (item.timeline_start_us, item.timeline_end_us, item.segment_id, item.source_end_us)
-        )
+        if runs and item.timeline_start_us <= runs[-1][1]:
+            previous_start, previous_end = runs[-1]
+            runs[-1] = (previous_start, max(previous_end, item.timeline_end_us))
+            continue
+        runs.append((item.timeline_start_us, item.timeline_end_us))
 
-    duration = snapshot.timeline.duration_us or 0
     intervals: list[RemoveInterval] = []
     warnings: list[str] = []
-    for start, end, _segment_id, _source_end in runs:
+    for start, end in runs:
         effective_start = start if start == 0 else start + after
         effective_end = end if end == duration else end - before
         if effective_end <= effective_start:
